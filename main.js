@@ -20,6 +20,7 @@ const GameState = {
     pet: "pet_none"
   },
   mapData: null,
+  mapImg: null,
   tilesetImg: null,
   camera: { x: 0, y: 0 },
   player: {
