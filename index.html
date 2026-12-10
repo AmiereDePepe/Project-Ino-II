@@ -20,6 +20,7 @@
     <div class="topbar-actions">
       <button type="button" id="btn-lang" class="nav-btn">🌐 BM / EN</button>
       <button type="button" id="btn-wardrobe" class="nav-btn">🎒 Wardrobe & Shop</button>
+      <button type="button" id="btn-map-loader" class="nav-btn">🗺️ Load Tiled Map</button>
       <button type="button" id="btn-sheets" class="nav-btn">📊 Google Sheets</button>
       <button type="button" id="btn-sound" class="nav-btn">🔊 Sound ON</button>
     </div>
@@ -172,6 +173,30 @@
 
         <div id="sheet-status" class="status-banner">Ready — using built-in Village NPCs, Questions & Items.</div>
         <button type="button" id="btn-sync-sheets" class="primary-btn">🔄 Save & Sync All Sheets</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- MODAL 4: TILED MAP EDITOR (.JSON + TILESET .PNG) LOADER -->
+  <div id="modal-map" class="modal-backdrop hidden">
+    <div class="modal-card wide-modal">
+      <div class="modal-header">
+        <h2>🗺️ Custom Tiled Map Loader (.JSON + Tileset .PNG)</h2>
+        <button type="button" id="close-map" class="close-btn">✖</button>
+      </div>
+      <p class="small-note">
+        Build an expanded map in <strong>Tiled Map Editor</strong> (e.g., 40×30 or 60×40 tiles), export as <code>.json</code>, and load it here or set <code>CUSTOM_TILED_MAP</code> in <code>config.js</code> for GitHub Pages!
+      </p>
+      <div class="sheet-form">
+        <label>1. Select Tiled Map JSON File (<code>my-map.json</code>)</label>
+        <input type="file" id="input-tiled-json" accept=".json,application/json" />
+
+        <label>2. Select Tileset Image PNG (<code>tileset.png</code> — matches the tileset used in Tiled)</label>
+        <input type="file" id="input-tiled-png" accept="image/png,image/jpeg,image/webp" />
+
+        <div id="map-status" class="status-banner">Currently using the built-in 40×26 Expanded Sample Tiled Map!</div>
+        <button type="button" id="btn-apply-tiled-map" class="primary-btn">🗺️ Apply Custom Tiled Map</button>
       </div>
     </div>
   </div>

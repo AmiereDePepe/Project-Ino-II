@@ -1,29 +1,8 @@
 // =========================================================
-// iMATRIK VALLEY — STARDEW-STYLE ACTION RPG ENGINE
+// iMATRIK VALLEY — TILED MAP EDITOR + SCROLLING CAMERA ENGINE
 // =========================================================
 
-const TILE = 32;
-const COLS = 24; // 768px
-const ROWS = 15; // 480px
-
-// 0=grass, 1=dirt path, 2=water, 3=village house/fence, 4=dark forest floor, 5=tree
-const WORLD_MAP = [
-  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5],
-  [5,0,0,3,3,0,0,0,0,0,3,3,0,0,0,0,0,3,3,0,0,0,2,5],
-  [5,0,0,3,3,0,0,0,0,0,3,3,0,0,0,0,0,3,3,0,0,2,2,5],
-  [5,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,0,0,0,0,0,2,2,5],
-  [5,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,5],
-  [5,1,1,1,1,1,1,0,0,0,0,0,0,0,0,1,1,1,1,1,1,0,0,5],
-  [5,0,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,5],
-  [5,5,5,5,5,0,1,1,1,1,1,1,1,1,1,1,0,5,5,5,5,5,5,5],
-  [5,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5],
-  [5,4,4,5,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5,4,4,4,4,5],
-  [5,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5],
-  [5,4,4,4,4,4,4,5,4,4,4,4,4,4,5,4,4,4,4,4,4,4,4,5],
-  [5,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5],
-  [5,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,4,5],
-  [5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5,5]
-];
+const DEFAULT_TILED_MAP = {"compressionlevel": -1, "height": 26, "width": 40, "infinite": false, "orientation": "orthogonal", "renderorder": "right-down", "tiledversion": "1.11.0", "tileheight": 32, "tilewidth": 32, "type": "map", "version": "1.10", "layers": [{"id": 1, "name": "Ground", "type": "tilelayer", "visible": true, "opacity": 1, "width": 40, "height": 26, "x": 0, "y": 0, "data": [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 7, 7, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 7, 7, 1, 2, 1, 5, 5, 2, 1, 2, 1, 2, 1, 2, 1, 5, 5, 2, 1, 2, 1, 2, 1, 2, 1, 5, 5, 2, 1, 2, 1, 2, 1, 2, 5, 5, 1, 2, 1, 2, 7, 7, 2, 1, 2, 5, 5, 1, 2, 1, 2, 1, 2, 1, 2, 5, 5, 1, 2, 1, 2, 1, 2, 1, 2, 5, 5, 1, 2, 1, 2, 1, 2, 1, 5, 5, 2, 1, 2, 1, 7, 7, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 7, 7, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 1, 7, 7, 1, 2, 9, 9, 9, 9, 1, 2, 3, 3, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 3, 3, 1, 2, 1, 2, 1, 2, 1, 2, 7, 7, 2, 1, 9, 9, 9, 9, 2, 1, 3, 3, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 3, 3, 2, 1, 2, 1, 2, 1, 2, 1, 7, 7, 1, 2, 9, 9, 9, 9, 1, 2, 3, 3, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 3, 3, 1, 2, 1, 2, 1, 2, 1, 2, 7, 7, 2, 1, 2, 1, 2, 1, 2, 1, 3, 3, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 3, 3, 2, 1, 2, 1, 2, 1, 2, 1, 7, 7, 1, 2, 1, 2, 1, 2, 1, 2, 3, 3, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 3, 3, 1, 2, 1, 2, 1, 2, 1, 2, 7, 7, 2, 1, 2, 1, 2, 1, 2, 1, 3, 3, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 2, 1, 3, 3, 2, 1, 2, 1, 2, 1, 2, 1, 7, 7, 4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 8, 8, 4, 4, 4, 4, 4, 4, 4, 4, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 7, 6, 6, 6, 6, 6, 6, 6, 7, 6, 6, 6, 7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7]}, {"id": 2, "name": "Collision", "type": "tilelayer", "visible": false, "opacity": 0.5, "width": 40, "height": 26, "x": 0, "y": 0, "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]}], "tilesets": [{"firstgid": 1, "name": "imatrik_tiles", "tilewidth": 32, "tileheight": 32, "tilecount": 9, "columns": 9, "image": "", "imagewidth": 288, "imageheight": 32}]};
 
 const GameState = {
   lang: "en",
@@ -40,12 +19,15 @@ const GameState = {
     weapon: "weapon_wood",
     pet: "pet_none"
   },
+  mapData: null,
+  tilesetImg: null,
+  camera: { x: 0, y: 0 },
   player: {
-    x: 9 * TILE,
-    y: 4 * TILE,
+    x: 9 * 32,
+    y: 5 * 32,
     w: 24,
     h: 26,
-    speed: 2.8,
+    speed: 3.0,
     dir: "down",
     attackTimer: 0,
     invulnTimer: 0
@@ -55,6 +37,53 @@ const GameState = {
   keys: {},
   activeMission: null
 };
+
+// =========================================================
+// TILED MAP PARSER (.JSON + TILESET .PNG)
+// =========================================================
+function parseTiledMap(tiledJson, tilesetImage = null) {
+  const tileW = tiledJson.tilewidth || 32;
+  const tileH = tiledJson.tileheight || 32;
+  const cols = tiledJson.width || 40;
+  const rows = tiledJson.height || 26;
+
+  const tileLayers = (tiledJson.layers || []).filter((l) => l.type === "tilelayer");
+  const collisionLayer = tileLayers.find((l) => l.name.toLowerCase().includes("collis"));
+  const visualLayers = tileLayers.filter((l) => l !== collisionLayer && l.visible !== false);
+
+  const tilesetMeta = (tiledJson.tilesets && tiledJson.tilesets[0]) || { firstgid: 1, columns: 8, tilewidth: tileW, tileheight: tileH };
+
+  GameState.mapData = {
+    tileW,
+    tileH,
+    cols,
+    rows,
+    pixelWidth: cols * tileW,
+    pixelHeight: rows * tileH,
+    visualLayers,
+    collisionData: collisionLayer ? collisionLayer.data : null,
+    tilesetMeta
+  };
+  GameState.tilesetImg = tilesetImage;
+  spawnMonsters();
+}
+
+async function loadTiledMapFromUrls(jsonUrl, tilesetUrl) {
+  const res = await fetch(jsonUrl);
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const tiledJson = await res.json();
+
+  let img = null;
+  if (tilesetUrl) {
+    img = await new Promise((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = reject;
+      image.src = tilesetUrl;
+    });
+  }
+  parseTiledMap(tiledJson, img);
+}
 
 function saveProgress() {
   localStorage.setItem("imatrik_valley_save", JSON.stringify({
@@ -78,11 +107,17 @@ function loadProgress() {
 }
 
 function spawnMonsters() {
+  const m = GameState.mapData;
+  const tw = m ? m.tileW : 32;
+  const maxC = m ? m.cols - 3 : 36;
+  const southRow = m ? Math.floor(m.rows * 0.62) : 16;
+
   GameState.monsters = [
-    { id: 1, name: "Green Slime", type: "slime", x: 5 * TILE, y: 10 * TILE, hp: 50, maxHp: 50, color: "#22c55e", coins: 12, vx: 1.1 },
-    { id: 2, name: "Shadow Slime", type: "slime", x: 14 * TILE, y: 9 * TILE, hp: 50, maxHp: 50, color: "#a855f7", coins: 15, vx: -1.1 },
-    { id: 3, name: "Forest Goblin", type: "goblin", x: 10 * TILE, y: 12 * TILE, hp: 90, maxHp: 90, color: "#ef4444", coins: 25, vx: 1.3 },
-    { id: 4, name: "Stone Golem", type: "golem", x: 19 * TILE, y: 11 * TILE, hp: 120, maxHp: 120, color: "#64748b", coins: 35, vx: -0.9 }
+    { id: 1, name: "Green Slime", x: Math.min(maxC, 6) * tw, y: southRow * tw, hp: 50, maxHp: 50, color: "#22c55e", coins: 12, vx: 1.2 },
+    { id: 2, name: "Shadow Slime", x: Math.min(maxC, 16) * tw, y: (southRow + 2) * tw, hp: 50, maxHp: 50, color: "#a855f7", coins: 15, vx: -1.2 },
+    { id: 3, name: "Forest Goblin", x: Math.min(maxC, 25) * tw, y: (southRow + 1) * tw, hp: 90, maxHp: 90, color: "#ef4444", coins: 25, vx: 1.4 },
+    { id: 4, name: "Stone Golem", x: Math.min(maxC, 33) * tw, y: (southRow + 3) * tw, hp: 120, maxHp: 120, color: "#64748b", coins: 35, vx: -1.0 },
+    { id: 5, name: "Jungle Troll", x: Math.min(maxC, 11) * tw, y: (southRow + 5) * tw, hp: 100, maxHp: 100, color: "#f97316", coins: 30, vx: 1.1 }
   ];
 }
 
@@ -109,7 +144,7 @@ function renderNPCDirectory() {
     <div class="npc-card-item">
       <div>
         <strong>${npc.icon} ${npc.name}</strong><br/>
-        <span style="color:#94a3b8; font-size:0.78rem;">${npc.role[GameState.lang] || npc.role.en}</span>
+        <span style="color:#94a3b8; font-size:0.78rem;">${npc.role[GameState.lang] || npc.role.en} (X:${npc.x}, Y:${npc.y})</span>
       </div>
       <span class="reward-pill">+${npc.rewardCoins} 🪙</span>
     </div>
@@ -117,7 +152,7 @@ function renderNPCDirectory() {
 }
 
 // =========================================================
-// CHARACTER RENDERER (USED IN WORLD + WARDROBE PREVIEW)
+// CHARACTER RENDERER (OVERWORLD + WARDROBE PREVIEW)
 // =========================================================
 function drawHeroCharacter(ctx, x, y, scale = 1) {
   ctx.save();
@@ -128,43 +163,33 @@ function drawHeroCharacter(ctx, x, y, scale = 1) {
   const hat = SHOP_ITEMS.find((i) => i.id === GameState.equipped.hat);
   const weapon = SHOP_ITEMS.find((i) => i.id === GameState.equipped.weapon);
 
-  // Shadow
   ctx.fillStyle = "rgba(0,0,0,0.3)";
   ctx.fillRect(4, 24, 16, 4);
 
-  // Legs
   ctx.fillStyle = "#1e293b";
   ctx.fillRect(6, 19, 5, 7);
   ctx.fillRect(13, 19, 5, 7);
 
-  // Outfit / Shirt
   ctx.fillStyle = outfit.color || (GameState.gender === "girl" ? "#ec4899" : "#2563eb");
   ctx.fillRect(4, 10, 16, 10);
 
-  // Head
   ctx.fillStyle = "#fcd3a1";
   ctx.fillRect(6, 2, 12, 9);
 
-  // Eyes
   ctx.fillStyle = "#0f172a";
   ctx.fillRect(8, 5, 2, 2);
   ctx.fillRect(14, 5, 2, 2);
 
-  // Girl Ponytail / Hair
   ctx.fillStyle = "#3f2e21";
   ctx.fillRect(5, 1, 14, 3);
-  if (GameState.gender === "girl") {
-    ctx.fillRect(17, 3, 3, 7);
-  }
+  if (GameState.gender === "girl") ctx.fillRect(17, 3, 3, 7);
 
-  // Equipped Hat
   if (hat && hat.id !== "hat_none") {
     ctx.fillStyle = hat.color;
     ctx.fillRect(4, -1, 16, 3);
     ctx.fillRect(7, -4, 10, 3);
   }
 
-  // Equipped Weapon
   ctx.fillStyle = weapon ? weapon.color : "#a16207";
   ctx.fillRect(21, 8, 3, 12);
   ctx.fillRect(19, 15, 7, 2);
@@ -177,7 +202,6 @@ function renderWardrobeShop() {
   document.getElementById("preview-hero-name").textContent = GameState.playerName;
   updateHUD();
 
-  // Draw zoomed character preview
   const pCanvas = document.getElementById("preview-canvas");
   const pCtx = pCanvas.getContext("2d");
   pCtx.clearRect(0, 0, pCanvas.width, pCanvas.height);
@@ -302,9 +326,11 @@ function renderMissionQuestion() {
 }
 
 // =========================================================
-// WORLD COLLISION & GAME LOOP
+// TILED COLLISION & SCROLLING CAMERA WORLD LOOP
 // =========================================================
 function isBlocked(nx, ny, w, h) {
+  const m = GameState.mapData;
+  if (!m) return false;
   const pts = [
     [nx + 2, ny + 6],
     [nx + w - 2, ny + 6],
@@ -312,27 +338,33 @@ function isBlocked(nx, ny, w, h) {
     [nx + w - 2, ny + h - 2]
   ];
   return pts.some(([px, py]) => {
-    const c = Math.floor(px / TILE);
-    const r = Math.floor(py / TILE);
-    if (c < 0 || c >= COLS || r < 0 || r >= ROWS) return true;
-    return [2, 3, 5].includes(WORLD_MAP[r][c]);
+    const c = Math.floor(px / m.tileW);
+    const r = Math.floor(py / m.tileH);
+    if (c < 0 || c >= m.cols || r < 0 || r >= m.rows) return true;
+    const idx = r * m.cols + c;
+    if (m.collisionData) {
+      return m.collisionData[idx] > 0;
+    }
+    // Fallback if no Collision layer exists in Tiled: check base layer tiles 4, 5, 7
+    const baseGid = m.visualLayers[0] ? m.visualLayers[0].data[idx] : 0;
+    return [4, 5, 7].includes(baseGid);
   });
 }
 
 function triggerInteract() {
+  const m = GameState.mapData;
+  const tw = m ? m.tileW : 32;
   const p = GameState.player;
   const px = p.x + p.w / 2;
   const py = p.y + p.h / 2;
 
   const nearbyNPC = VILLAGE_NPCS.find((npc) => {
-    const nx = npc.x * TILE + TILE / 2;
-    const ny = npc.y * TILE + TILE / 2;
-    return Math.hypot(px - nx, py - ny) < 52;
+    const nx = npc.x * tw + tw / 2;
+    const ny = npc.y * tw + tw / 2;
+    return Math.hypot(px - nx, py - ny) < 56;
   });
 
-  if (nearbyNPC) {
-    openNPCMission(nearbyNPC);
-  }
+  if (nearbyNPC) openNPCMission(nearbyNPC);
 }
 
 function triggerSwordAttack() {
@@ -348,7 +380,7 @@ function triggerSwordAttack() {
   for (let i = GameState.monsters.length - 1; i >= 0; i--) {
     const mon = GameState.monsters[i];
     const dist = Math.hypot(px - (mon.x + 14), py - (mon.y + 14));
-    if (dist < 56) {
+    if (dist < 58) {
       mon.hp -= dmg;
       SoundFX.hit();
       addFloatingText(mon.x, mon.y - 6, `-${dmg} HP`, "#ef4444");
@@ -365,19 +397,57 @@ function triggerSwordAttack() {
   }
 }
 
+function drawFallbackBuiltInTile(ctx, gid, tx, ty, tw, th, r, c) {
+  if (gid === 1 || gid === 2) {
+    ctx.fillStyle = (r + c) % 2 === 0 ? "#22c55e" : "#16a34a";
+    ctx.fillRect(tx, ty, tw, th);
+  } else if (gid === 3) {
+    ctx.fillStyle = "#d97706";
+    ctx.fillRect(tx, ty, tw, th);
+  } else if (gid === 4) {
+    ctx.fillStyle = "#0284c7";
+    ctx.fillRect(tx, ty, tw, th);
+  } else if (gid === 5) {
+    ctx.fillStyle = "#991b1b";
+    ctx.fillRect(tx, ty, tw, th);
+    ctx.fillStyle = "#fef3c7";
+    ctx.fillRect(tx + 6, ty + 10, tw - 12, th - 10);
+  } else if (gid === 6) {
+    ctx.fillStyle = (r + c) % 2 === 0 ? "#14532d" : "#166534";
+    ctx.fillRect(tx, ty, tw, th);
+  } else if (gid === 7) {
+    ctx.fillStyle = "#15803d";
+    ctx.fillRect(tx, ty, tw, th);
+    ctx.font = "24px serif";
+    ctx.fillText("🌲", tx + 4, ty + 25);
+  } else if (gid === 8) {
+    ctx.fillStyle = "#92400e";
+    ctx.fillRect(tx, ty, tw, th);
+    ctx.fillStyle = "#b45309";
+    ctx.fillRect(tx + 2, ty + 4, tw - 4, th - 8);
+  } else if (gid === 9) {
+    ctx.fillStyle = "#78350f";
+    ctx.fillRect(tx, ty, tw, th);
+    ctx.font = "20px serif";
+    ctx.fillText("🌾", tx + 5, ty + 24);
+  }
+}
+
 function startWorldLoop() {
   const canvas = document.getElementById("world-canvas");
   const ctx = canvas.getContext("2d");
 
   const loop = () => {
+    const m = GameState.mapData;
     const p = GameState.player;
     const modalOpen = !document.getElementById("modal-mission").classList.contains("hidden")
       || !document.getElementById("modal-wardrobe").classList.contains("hidden")
-      || !document.getElementById("modal-sheets").classList.contains("hidden");
+      || !document.getElementById("modal-sheets").classList.contains("hidden")
+      || !document.getElementById("modal-map").classList.contains("hidden");
 
     if (!modalOpen) {
       let dx = 0, dy = 0;
-      const spd = GameState.equipped.outfit === "outfit_ranger" ? 3.5 : p.speed;
+      const spd = GameState.equipped.outfit === "outfit_ranger" ? 3.8 : p.speed;
       if (GameState.keys["ArrowLeft"] || GameState.keys["KeyA"]) { dx = -spd; p.dir = "left"; }
       if (GameState.keys["ArrowRight"] || GameState.keys["KeyD"]) { dx = spd; p.dir = "right"; }
       if (GameState.keys["ArrowUp"] || GameState.keys["KeyW"]) { dy = -spd; p.dir = "up"; }
@@ -390,47 +460,60 @@ function startWorldLoop() {
     if (p.attackTimer > 0) p.attackTimer--;
     if (p.invulnTimer > 0) p.invulnTimer--;
 
-    // Zone indicator
-    const inForest = p.y >= 8 * TILE;
-    document.getElementById("zone-indicator").textContent = inForest
-      ? "🌲 Dark Monster Woods (Press SPACE to Slash!)"
-      : "🏡 Kampung iMatrik (Walk to an NPC & press E)";
+    // Smooth Scrolling Camera clamped to map bounds
+    const maxCamX = Math.max(0, m.pixelWidth - canvas.width);
+    const maxCamY = Math.max(0, m.pixelHeight - canvas.height);
+    GameState.camera.x = Math.max(0, Math.min(maxCamX, p.x + p.w / 2 - canvas.width / 2));
+    GameState.camera.y = Math.max(0, Math.min(maxCamY, p.y + p.h / 2 - canvas.height / 2));
 
-    // Draw Tilemap
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const t = WORLD_MAP[r][c];
-        const tx = c * TILE, ty = r * TILE;
-        if (t === 0) {
-          ctx.fillStyle = (r + c) % 2 === 0 ? "#22c55e" : "#16a34a";
-          ctx.fillRect(tx, ty, TILE, TILE);
-        } else if (t === 1) {
-          ctx.fillStyle = "#d97706";
-          ctx.fillRect(tx, ty, TILE, TILE);
-        } else if (t === 2) {
-          ctx.fillStyle = "#0284c7";
-          ctx.fillRect(tx, ty, TILE, TILE);
-        } else if (t === 3) {
-          ctx.fillStyle = "#991b1b";
-          ctx.fillRect(tx, ty, TILE, TILE);
-          ctx.fillStyle = "#fef3c7";
-          ctx.fillRect(tx + 6, ty + 10, 20, 22);
-        } else if (t === 4) {
-          ctx.fillStyle = (r + c) % 2 === 0 ? "#14532d" : "#166534";
-          ctx.fillRect(tx, ty, TILE, TILE);
-        } else if (t === 5) {
-          ctx.fillStyle = "#15803d";
-          ctx.fillRect(tx, ty, TILE, TILE);
-          ctx.font = "24px serif";
-          ctx.fillText("🌲", tx + 4, ty + 25);
+    const tileX = Math.floor(p.x / m.tileW);
+    const tileY = Math.floor(p.y / m.tileH);
+    const inForest = tileY >= Math.floor(m.rows * 0.52);
+    document.getElementById("zone-indicator").textContent = inForest
+      ? `🌲 Monster Woods (X:${tileX}, Y:${tileY}) — Press SPACE to Slash!`
+      : `🏡 Kampung iMatrik (X:${tileX}, Y:${tileY}) — Walk to NPC & Press E`;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.save();
+    ctx.translate(-Math.floor(GameState.camera.x), -Math.floor(GameState.camera.y));
+
+    // Only draw visible tiles in camera viewport (super fast even on huge 100x100 maps!)
+    const startCol = Math.max(0, Math.floor(GameState.camera.x / m.tileW));
+    const endCol = Math.min(m.cols - 1, Math.ceil((GameState.camera.x + canvas.width) / m.tileW));
+    const startRow = Math.max(0, Math.floor(GameState.camera.y / m.tileH));
+    const endRow = Math.min(m.rows - 1, Math.ceil((GameState.camera.y + canvas.height) / m.tileH));
+
+    const ts = m.tilesetMeta;
+    const tsCols = ts.columns || (GameState.tilesetImg ? Math.floor(GameState.tilesetImg.width / ts.tilewidth) : 9);
+
+    m.visualLayers.forEach((layer) => {
+      for (let r = startRow; r <= endRow; r++) {
+        for (let c = startCol; c <= endCol; c++) {
+          const rawGid = layer.data[r * m.cols + c];
+          if (!rawGid) continue;
+          // Strip Tiled flip flags if present
+          const gid = rawGid & 0x1FFFFFFF;
+          const tx = c * m.tileW;
+          const ty = r * m.tileH;
+
+          if (GameState.tilesetImg) {
+            const localId = gid - (ts.firstgid || 1);
+            if (localId >= 0) {
+              const sx = (localId % tsCols) * ts.tilewidth;
+              const sy = Math.floor(localId / tsCols) * ts.tileheight;
+              ctx.drawImage(GameState.tilesetImg, sx, sy, ts.tilewidth, ts.tileheight, tx, ty, m.tileW, m.tileH);
+            }
+          } else {
+            drawFallbackBuiltInTile(ctx, gid, tx, ty, m.tileW, m.tileH, r, c);
+          }
         }
       }
-    }
+    });
 
     // Draw NPCs
     VILLAGE_NPCS.forEach((npc) => {
-      const nx = npc.x * TILE;
-      const ny = npc.y * TILE;
+      const nx = npc.x * m.tileW;
+      const ny = npc.y * m.tileH;
       ctx.fillStyle = npc.shirtColor;
       ctx.fillRect(nx + 6, ny + 12, 20, 14);
       ctx.fillStyle = "#fcd3a1";
@@ -438,9 +521,8 @@ function startWorldLoop() {
       ctx.fillStyle = npc.hatColor;
       ctx.fillRect(nx + 6, ny, 20, 4);
 
-      // Name & prompt tag
-      ctx.fillStyle = "rgba(15,23,42,0.8)";
-      ctx.fillRect(nx - 10, ny - 18, 52, 15);
+      ctx.fillStyle = "rgba(15,23,42,0.82)";
+      ctx.fillRect(nx - 10, ny - 18, 56, 15);
       ctx.fillStyle = "#facc15";
       ctx.font = "bold 10px sans-serif";
       ctx.fillText(npc.name, nx - 6, ny - 7);
@@ -449,22 +531,19 @@ function startWorldLoop() {
     // Update & Draw Monsters
     GameState.monsters.forEach((mon) => {
       mon.x += mon.vx;
-      if (mon.x < 2 * TILE || mon.x > 21 * TILE) mon.vx *= -1;
+      if (mon.x < 2 * m.tileW || mon.x > (m.cols - 3) * m.tileW) mon.vx *= -1;
 
-      // Monster body
       ctx.fillStyle = mon.color;
       ctx.fillRect(mon.x + 2, mon.y + 6, 26, 20);
       ctx.fillStyle = "#fff";
       ctx.fillRect(mon.x + 7, mon.y + 11, 4, 4);
       ctx.fillRect(mon.x + 19, mon.y + 11, 4, 4);
 
-      // HP Bar
       ctx.fillStyle = "#0f172a";
       ctx.fillRect(mon.x, mon.y - 4, 30, 4);
       ctx.fillStyle = "#ef4444";
       ctx.fillRect(mon.x, mon.y - 4, 30 * (mon.hp / mon.maxHp), 4);
 
-      // Touch damage to player
       if (p.invulnTimer === 0 && Math.hypot(p.x - mon.x, p.y - mon.y) < 24) {
         GameState.hp = Math.max(10, GameState.hp - 10);
         p.invulnTimer = 45;
@@ -474,17 +553,17 @@ function startWorldLoop() {
       }
     });
 
-    // Draw Companion Pet if equipped
+    // Companion Pet
     if (GameState.equipped.pet !== "pet_none") {
       const petIcon = GameState.equipped.pet === "pet_cat" ? "🐈" : "🤖";
       ctx.font = "18px serif";
       ctx.fillText(petIcon, p.x - 18, p.y + 22);
     }
 
-    // Draw Player Hero
+    // Player Hero
     drawHeroCharacter(ctx, p.x, p.y, 1);
 
-    // Draw Sword Slash Arc
+    // Sword Slash Arc
     if (p.attackTimer > 0) {
       ctx.strokeStyle = "#facc15";
       ctx.lineWidth = 4;
@@ -493,7 +572,7 @@ function startWorldLoop() {
       ctx.stroke();
     }
 
-    // Floating Damage / Coin Popups
+    // Floating Popups
     for (let i = GameState.floatingTexts.length - 1; i >= 0; i--) {
       const ft = GameState.floatingTexts[i];
       ft.y -= 0.6;
@@ -504,6 +583,7 @@ function startWorldLoop() {
       if (ft.life <= 0) GameState.floatingTexts.splice(i, 1);
     }
 
+    ctx.restore();
     requestAnimationFrame(loop);
   };
 
@@ -513,9 +593,18 @@ function startWorldLoop() {
 // =========================================================
 // INITIALIZATION & EVENT WIRING
 // =========================================================
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   loadProgress();
-  spawnMonsters();
+  parseTiledMap(DEFAULT_TILED_MAP, null);
+
+  if (typeof CUSTOM_TILED_MAP !== "undefined" && CUSTOM_TILED_MAP.jsonUrl) {
+    try {
+      await loadTiledMapFromUrls(CUSTOM_TILED_MAP.jsonUrl, CUSTOM_TILED_MAP.tilesetUrl);
+    } catch (e) {
+      console.warn("Could not load CUSTOM_TILED_MAP URL, using built-in map:", e);
+    }
+  }
+
   updateHUD();
   renderNPCDirectory();
 
@@ -563,7 +652,6 @@ document.addEventListener("DOMContentLoaded", () => {
     startWorldLoop();
   });
 
-  // Keyboard Controls
   window.addEventListener("keydown", (e) => {
     GameState.keys[e.code] = true;
     if (e.code === "KeyE") triggerInteract();
@@ -578,7 +666,6 @@ document.addEventListener("DOMContentLoaded", () => {
     GameState.keys[e.code] = false;
   });
 
-  // Touch Pad Controls
   document.querySelectorAll(".pad-btn[data-key]").forEach((btn) => {
     const k = btn.dataset.key;
     btn.addEventListener("mousedown", () => (GameState.keys[k] = true));
@@ -589,7 +676,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("pad-interact").addEventListener("click", triggerInteract);
   document.getElementById("pad-attack").addEventListener("click", triggerSwordAttack);
 
-  // Mission Next / Complete Button
   document.getElementById("btn-next-question").addEventListener("click", () => {
     const m = GameState.activeMission;
     if (m.index + 1 < m.questions.length) {
@@ -611,7 +697,6 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("modal-mission").classList.add("hidden");
   });
 
-  // Wardrobe Modal
   document.getElementById("btn-wardrobe").addEventListener("click", () => {
     renderWardrobeShop();
     document.getElementById("modal-wardrobe").classList.remove("hidden");
@@ -620,12 +705,57 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("modal-wardrobe").classList.add("hidden");
   });
 
-  // Sheets Modal
   document.getElementById("btn-sheets").addEventListener("click", () => {
     document.getElementById("modal-sheets").classList.remove("hidden");
   });
   document.getElementById("close-sheets").addEventListener("click", () => {
     document.getElementById("modal-sheets").classList.add("hidden");
+  });
+
+  // Tiled Map Modal Handlers
+  document.getElementById("btn-map-loader").addEventListener("click", () => {
+    document.getElementById("modal-map").classList.remove("hidden");
+  });
+  document.getElementById("close-map").addEventListener("click", () => {
+    document.getElementById("modal-map").classList.add("hidden");
+  });
+
+  document.getElementById("btn-apply-tiled-map").addEventListener("click", () => {
+    const jsonFile = document.getElementById("input-tiled-json").files[0];
+    const pngFile = document.getElementById("input-tiled-png").files[0];
+    const status = document.getElementById("map-status");
+
+    if (!jsonFile) {
+      status.textContent = "⚠️ Please select a Tiled .json file first!";
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      try {
+        const parsedJson = JSON.parse(ev.target.result);
+        if (pngFile) {
+          const imgReader = new FileReader();
+          imgReader.onload = (imgEv) => {
+            const img = new Image();
+            img.onload = () => {
+              parseTiledMap(parsedJson, img);
+              GameState.player.x = 4 * GameState.mapData.tileW;
+              GameState.player.y = 4 * GameState.mapData.tileH;
+              status.textContent = `✅ Loaded ${parsedJson.width}×${parsedJson.height} Tiled Map + Tileset PNG!`;
+            };
+            img.src = imgEv.target.result;
+          };
+          imgReader.readAsDataURL(pngFile);
+        } else {
+          parseTiledMap(parsedJson, null);
+          status.textContent = `✅ Loaded ${parsedJson.width}×${parsedJson.height} Tiled JSON Map!`;
+        }
+      } catch (err) {
+        status.textContent = "⚠️ Invalid Tiled JSON file.";
+      }
+    };
+    reader.readAsText(jsonFile);
   });
 
   document.getElementById("btn-sync-sheets").addEventListener("click", async () => {

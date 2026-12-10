@@ -1,4 +1,15 @@
 // =========================================================
+// TILED MAP EDITOR SETTINGS (FOR GITHUB PAGES HOSTING)
+// =========================================================
+// 1. Export your map from Tiled Map Editor as JSON (e.g. "my-map.json")
+// 2. Upload "my-map.json" and your tileset PNG (e.g. "tileset.png") to your GitHub folder
+// 3. Set jsonUrl and tilesetUrl below (leave blank "" to use the built-in 40x26 map)
+const CUSTOM_TILED_MAP = {
+  jsonUrl: "",       // Example: "my-map.json"
+  tilesetUrl: ""     // Example: "tileset.png"
+};
+
+// =========================================================
 // iMATRIK VALLEY CONFIG — EDIT NPCs, ITEMS & QUESTIONS HERE
 // =========================================================
 
@@ -49,8 +60,8 @@ let VILLAGE_NPCS = [
     role: { en: "Forest Botanist", bm: "Ahli Botani Hutan" },
     topicId: "sci_life",
     icon: "🧑‍🔬",
-    x: 18,
-    y: 4,
+    x: 24,
+    y: 5,
     shirtColor: "#0284c7",
     hatColor: "#38bdf8",
     rewardCoins: 55,
@@ -65,8 +76,8 @@ let VILLAGE_NPCS = [
     role: { en: "Pasar Merchant", bm: "Peniaga Pasar" },
     topicId: "math_money",
     icon: "🧕",
-    x: 8,
-    y: 6,
+    x: 33,
+    y: 5,
     shirtColor: "#9333ea",
     hatColor: "#f472b6",
     rewardCoins: 60,
