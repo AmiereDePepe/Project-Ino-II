@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>iMatrik Valley — Action RPG & Quiz</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-badge">
+      <span class="badge-star">⚔️</span>
+      <span>iMATRIK VALLEY</span>
+    </div>
+    <div class="hud-stats" id="hud-stats">
+      <span class="hud-pill">❤️ <strong id="hud-hp">100</strong>/100</span>
+      <span class="hud-pill">🪙 <strong id="hud-coins">50</strong></span>
+      <span class="hud-pill">📜 <strong id="hud-missions">0</strong></span>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" id="btn-lang" class="nav-btn">🌐 BM / EN</button>
+      <button type="button" id="btn-wardrobe" class="nav-btn">🎒 Wardrobe & Shop</button>
+      <button type="button" id="btn-sheets" class="nav-btn">📊 Google Sheets</button>
+      <button type="button" id="btn-sound" class="nav-btn">🔊 Sound ON</button>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!-- SCREEN 1: CHARACTER & VILLAGE ENTRY -->
+    <section id="screen-start" class="screen active">
+      <div class="card start-card">
+        <div class="hero-icons">🌾 ⚔️ 👾 🏆</div>
+        <span class="pill-tag" id="lbl-tag">KSSR / DLP YEAR 4 ACTION RPG</span>
+        <h1 class="game-title">iMATRIK VALLEY</h1>
+        <p class="game-desc" id="lbl-desc">
+          Explore the pixel village, talk to villagers for missions, defeat forest monsters, and earn coins to customize your hero!
+        </p>
+
+        <div class="lang-switch-row">
+          <button type="button" id="pick-en" class="lang-btn active">🇬🇧 English (DLP)</button>
+          <button type="button" id="pick-bm" class="lang-btn">🇲🇾 Bahasa Melayu</button>
+        </div>
+
+        <div class="setup-grid">
+          <div class="setup-box">
+            <label for="player-name" id="lbl-name">1. HERO NAME</label>
+            <div class="name-row">
+              <input type="text" id="player-name" placeholder="Enter hero name..." maxlength="16" />
+              <button type="button" id="btn-random-name" class="secondary-btn">🎲</button>
+            </div>
+          </div>
+
+          <div class="setup-box">
+            <label id="lbl-gender">2. HERO BASE</label>
+            <div class="gender-row">
+              <button type="button" id="pick-boy" class="gender-btn active">👦 Boy Hero</button>
+              <button type="button" id="pick-girl" class="gender-btn">👧 Girl Hero</button>
+            </div>
+          </div>
+        </div>
+
+        <button type="button" id="btn-enter-world" class="primary-btn">▶ ENTER iMATRIK VALLEY</button>
+      </div>
+    </section>
+
+    <!-- SCREEN 2: TOP-DOWN STARDEW-STYLE ACTION RPG WORLD -->
+    <section id="screen-game" class="screen">
+      <div class="game-layout">
+        <div class="canvas-panel">
+          <div class="zone-bar">
+            <span id="zone-indicator">🏡 Kampung iMatrik (Safe Village)</span>
+            <span id="quest-tracker">📜 Active Mission: Talk to any NPC!</span>
+          </div>
+          <canvas id="world-canvas" width="768" height="480"></canvas>
+          <div class="controls-bar">
+            <span id="lbl-controls">🎮 Move: WASD / Arrows | Talk / Interact: E | Slash Sword: Space</span>
+            <div class="mobile-pad">
+              <button type="button" data-key="ArrowLeft" class="pad-btn">◀</button>
+              <button type="button" data-key="ArrowUp" class="pad-btn">▲</button>
+              <button type="button" data-key="ArrowDown" class="pad-btn">▼</button>
+              <button type="button" data-key="ArrowRight" class="pad-btn">▶</button>
+              <button type="button" id="pad-interact" class="pad-btn action">💬 E</button>
+              <button type="button" id="pad-attack" class="pad-btn attack">⚔️ ATK</button>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <div class="panel-card">
+            <h3 id="lbl-npc-list">🧑‍🌾 Village NPCs (Missions)</h3>
+            <div id="npc-directory" class="directory-list"></div>
+          </div>
+          <div class="panel-card">
+            <h3 id="lbl-monster-guide">👾 Monster Loot</h3>
+            <p class="small-note" id="lbl-monster-desc">
+              Walk south into the Dark Woods to battle Slimes & Goblins! Defeating monsters drops +10 Coins & restores HP.
+            </p>
+            <button type="button" id="btn-respawn-monsters" class="secondary-btn full-w">🔄 Respawn Monsters</button>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL 1: NPC DIALOGUE & QUESTION MISSION -->
+  <div id="modal-mission" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="npc-badge">
+          <span id="mission-npc-icon" class="npc-big-icon">👨‍🌾</span>
+          <div>
+            <h2 id="mission-npc-name">Pak Mat</h2>
+            <span id="mission-npc-role" class="role-tag">Math Farmer</span>
+          </div>
+        </div>
+        <button type="button" id="close-mission" class="close-btn">✖</button>
+      </div>
+
+      <p id="mission-dialogue" class="dialogue-box"></p>
+
+      <div id="mission-quiz-area">
+        <div class="quiz-meta">
+          <span id="mission-progress">Question 1 / 3</span>
+          <span class="reward-pill">Reward: +<strong id="mission-reward">50</strong> 🪙</span>
+        </div>
+        <h3 id="mission-question" class="question-text"></h3>
+        <div id="mission-options" class="options-grid"></div>
+        <div id="mission-feedback" class="feedback-box hidden"></div>
+        <button type="button" id="btn-next-question" class="primary-btn hidden">Next ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: WARDROBE & ITEM CUSTOMIZATION SHOP -->
+  <div id="modal-wardrobe" class="modal-backdrop hidden">
+    <div class="modal-card wide-modal">
+      <div class="modal-header">
+        <h2>🎒 Hero Wardrobe & Item Shop</h2>
+        <button type="button" id="close-wardrobe" class="close-btn">✖</button>
+      </div>
+      <div class="wardrobe-layout">
+        <div class="preview-box">
+          <canvas id="preview-canvas" width="140" height="160"></canvas>
+          <p><strong id="preview-hero-name">Hero</strong></p>
+          <p class="coin-balance">Balance: 🪙 <strong id="shop-coins">50</strong></p>
+        </div>
+        <div id="shop-items-grid" class="shop-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: GOOGLE SHEETS & CUSTOM DATA SYNC -->
+  <div id="modal-sheets" class="modal-backdrop hidden">
+    <div class="modal-card wide-modal">
+      <div class="modal-header">
+        <h2>📊 Google Sheets Live Content Manager</h2>
+        <button type="button" id="close-sheets" class="close-btn">✖</button>
+      </div>
+      <p class="small-note">
+        Manage Questions, NPCs, and Shop Items directly from Google Sheets (Publish to Web → CSV), or edit <code>config.js</code>!
+      </p>
+
+      <div class="sheet-form">
+        <label>1. Questions CSV URL (Columns: <code>topic_id, question, option_a, option_b, option_c, option_d, answer, explanation</code>)</label>
+        <input type="url" id="input-sheet-questions" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=0&single=true&output=csv" />
+
+        <label>2. Custom NPCs CSV URL (Optional — Columns: <code>npc_id, name, role, topic_id, icon, x, y, shirt_color, hat_color, reward_coins, dialogue</code>)</label>
+        <input type="url" id="input-sheet-npcs" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=123&single=true&output=csv" />
+
+        <label>3. Custom Items CSV URL (Optional — Columns: <code>item_id, name, slot, price, color, icon, stat_bonus</code>)</label>
+        <input type="url" id="input-sheet-items" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=456&single=true&output=csv" />
+
+        <div id="sheet-status" class="status-banner">Ready — using built-in Village NPCs, Questions & Items.</div>
+        <button type="button" id="btn-sync-sheets" class="primary-btn">🔄 Save & Sync All Sheets</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="audio.js"></script>
+  <script src="sheets.js"></script>
+  <script src="main.js"></script>
+</body>
+</html>
