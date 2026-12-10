@@ -5,6 +5,7 @@
 // 2. Upload "my-map.json" and your tileset PNG (e.g. "tileset.png") to your GitHub folder
 // 3. Set jsonUrl and tilesetUrl below (leave blank "" to use the built-in 40x26 map)
 const CUSTOM_TILED_MAP = {
+  imageUrl: "my-map.png",
   jsonUrl: "",       // Example: "my-map.json"
   tilesetUrl: ""     // Example: "tileset.png"
 };
