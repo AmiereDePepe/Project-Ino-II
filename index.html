@@ -63,4 +63,757 @@ html,body{
 #card .q{color:var(--chalk);font-size:17px;font-weight:700}
 .btns{display:grid;gap:6px}
 .btn{font-family:var(--fb);font-weight:800;font-size:15px;color:var(--chalk);background:var(--panel-2);border:2px solid var(--line);border-radius:4px;padding:9px 12px;text-align:left;cursor:pointer;touch-action:manipulation}
-.btn:hover:not(:disabled){border-color:
+.btn:hover:not(:disabled){border-color:var(--gold)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.go{background:#2f7a4a;border-color:#5fbf80}
+.btn.ok{background:#2f7a4a;border-color:#84cc7e}
+.btn.no{background:#8a3b31;border-color:var(--bad)}
+.rowb{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rowb .btn{padding:6px 10px;text-align:center}
+.tag{font-size:12px;font-weight:800;color:var(--gold)}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13px;color:var(--muted)}
+.keys b{color:var(--chalk)}
+#bigmap{width:min(84vw,520px);max-height:55dvh;object-fit:contain;image-rendering:pixelated;border:2px solid var(--line)}
+@media (max-height:520px){
+  #stats{font-size:11px;width:185px;padding:6px 8px}
+  #mm{width:88px;height:88px}
+  #dpad{grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,42px)}
+  .tb.big{width:64px;height:46px}
+}
+@media (prefers-reduced-motion:reduce){#toast{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Game world"></canvas>
+<div id="hud">
+  <div id="stats" class="panel">
+    <div class="row"><b id="sDay">Day 1</b><span id="sTime">6:00 AM</span></div>
+    <div class="row"><span class="lab">Coins</span><b id="sCoins" style="color:var(--gold)">0</b></div>
+    <div class="row"><span class="lab">Knowledge</span><b id="sKp" style="color:var(--sky)">0</b></div>
+    <div><div class="row"><span class="lab">Energy</span><span id="sEn">100</span></div><div class="bar"><i id="enBar"></i></div></div>
+    <div id="goal"></div>
+  </div>
+  <div id="topRight">
+    <div id="mini" class="panel" title="Open full map (M)"><canvas id="mm" width="140" height="140"></canvas></div>
+    <button id="fsBtn" type="button" title="Toggle Fullscreen (F)">Fullscreen</button>
+  </div>
+  <div id="toast" class="panel"></div>
+  <div id="hotbar" class="panel"></div>
+</div>
+<div id="touch">
+  <div id="dpad">
+    <span></span><button class="tb" data-d="up" aria-label="Up">▲</button><span></span>
+    <button class="tb" data-d="left" aria-label="Left">◀</button><span></span><button class="tb" data-d="right" aria-label="Right">▶</button>
+    <span></span><button class="tb" data-d="down" aria-label="Down">▼</button><span></span>
+  </div>
+  <div id="acts">
+    <button class="tb big" id="bUse">USE</button>
+    <button class="tb big" id="bTalk">TALK</button>
+  </div>
+</div>
+<div id="modal" hidden><div id="card" class="panel"></div></div>
+
+<script>
+(()=>{
+'use strict';
+const W=140,H=140,TS=32;
+const $=id=>document.getElementById(id);
+const cv=$('c'),cx=cv.getContext('2d');
+const T={GRASS:0,WATER:1,TREE:2,PATH:3,SAND:4,STONE:5,SOIL:6,BRIDGE:7};
+
+/* ---------- Fullscreen support ---------- */
+function isFS(){return!!(document.fullscreenElement||document.webkitFullscreenElement)}
+function updateFSBtn(){
+  const b=$('fsBtn');
+  if(!document.fullscreenEnabled&&!document.webkitFullscreenEnabled){b.style.display='none';return}
+  b.textContent=isFS()?'Exit Fullscreen':'Fullscreen';
+}
+async function toggleFS(){
+  try{
+    if(!isFS()){
+      const el=document.documentElement;
+      if(el.requestFullscreen)await el.requestFullscreen();
+      else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
+    }else{
+      if(document.exitFullscreen)await document.exitFullscreen();
+      else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
+    }
+  }catch(e){}
+  updateFSBtn();
+  setTimeout(resize,60);
+}
+$('fsBtn').addEventListener('click',toggleFS);
+document.addEventListener('fullscreenchange',()=>{updateFSBtn();resize()});
+document.addEventListener('webkitfullscreenchange',()=>{updateFSBtn();resize()});
+updateFSBtn();
+
+/* ---------- Game data ---------- */
+const SUBJ={
+  math:{name:'Mathematics',crop:'Number Bean',fruit:'Number Beans',col:'#e8a33d',cost:10,price:22,grow:2,unlock:1},
+  science:{name:'Science',crop:'Science Sprout',fruit:'Science Sprouts',col:'#43c59e',cost:14,price:30,grow:3,unlock:1},
+  language:{name:'Language',crop:'Word Wheat',fruit:'Word Wheat',col:'#e9d36a',cost:12,price:26,grow:2,unlock:1},
+  history:{name:'History',crop:'History Herb',fruit:'History Herbs',col:'#b98b5e',cost:18,price:38,grow:3,unlock:2},
+  art:{name:'Art',crop:'Art Rose',fruit:'Art Roses',col:'#e0668a',cost:22,price:48,grow:3,unlock:3},
+  music:{name:'Music',crop:'Music Melon',fruit:'Music Melons',col:'#8f7be0',cost:28,price:60,grow:4,unlock:4}
+};
+const ORDER=['math','science','language','history','art','music'];
+const LEVELS=[
+  {name:'Little Schoolhouse',cost:0,kp:0},
+  {name:'Village School',cost:150,kp:8},
+  {name:'Academy',cost:400,kp:22},
+  {name:'College',cost:900,kp:45},
+  {name:'University',cost:1800,kp:80}
+];
+const BDEFS=[
+  {id:'home',name:'Farmhouse',x:66,y:61,w:5,h:4,kind:'home',col:'#c9774a'},
+  {id:'school',name:'School',x:68,y:36,w:7,h:5,kind:'school',col:'#c8483f'},
+  {id:'library',name:'Library',x:100,y:67,w:6,h:4,kind:'library',col:'#6c5aa8'},
+  {id:'science',name:'Science Lab',x:104,y:100,w:6,h:4,kind:'subject',subj:'science',col:'#2f9f86',rx:97},
+  {id:'math',name:'Math Market',x:26,y:70,w:6,h:4,kind:'subject',subj:'math',col:'#d68a1f'},
+  {id:'language',name:'Word Cafe',x:42,y:104,w:6,h:4,kind:'subject',subj:'language',col:'#c9b23a'},
+  {id:'history',name:'History Museum',x:32,y:34,w:7,h:4,kind:'subject',subj:'history',col:'#9c6f43'},
+  {id:'art',name:'Art Studio',x:102,y:34,w:6,h:4,kind:'subject',subj:'art',col:'#d8527d'},
+  {id:'music',name:'Music Hall',x:68,y:116,w:7,h:4,kind:'subject',subj:'music',col:'#7a63d6'}
+];
+const FACTS=[
+  'A little study every day beats cramming the night before.',
+  'Sleep helps your brain keep what you learned today.',
+  'Explaining a topic to a friend is a great way to learn it.',
+  'Mistakes are how brains grow. Try the next one!',
+  'Take a short break every 25 minutes of studying.',
+  'Reading a little each day adds up fast.',
+  'Curious about something? Write the question down and look it up later.',
+  'Good teachers never stop learning either.',
+  'Practice makes progress, not perfect.'
+];
+const BANK={
+ science:[
+  ['What gas do plants take in for photosynthesis?','Carbon dioxide','Oxygen','Nitrogen','Helium'],
+  ['Which planet is known as the Red Planet?','Mars','Venus','Jupiter','Mercury'],
+  ['How many legs does an insect have?','Six','Four','Eight','Ten'],
+  ['What force pulls objects toward the Earth?','Gravity','Magnetism','Friction','Static'],
+  ['Which part of a cell holds its DNA?','Nucleus','Cell wall','Vacuole','Membrane'],
+  ['At sea level, water boils at what temperature?','100 °C','50 °C','150 °C','0 °C'],
+  ['Animals that eat only plants are called…','Herbivores','Carnivores','Omnivores','Predators'],
+  ['Which organ pumps blood around the body?','Heart','Lungs','Liver','Kidney'],
+  ['What is the closest star to Earth?','The Sun','Polaris','Sirius','The Moon'],
+  ['Which state of matter has a fixed shape?','Solid','Liquid','Gas','Plasma']
+ ],
+ language:[
+  ['Which of these words is a noun?','Garden','Quickly','Jump','Happily'],
+  ['Which word is spelled correctly?','Necessary','Neccessary','Necesary','Neccesary'],
+  ['What is the opposite of “ancient”?','Modern','Old','Historic','Dusty'],
+  ['Which word means the same as “happy”?','Joyful','Gloomy','Angry','Sleepy'],
+  ['Pick the correct sentence.','She doesn’t like apples.','She don’t like apples.','She not like apples.','She no likes apples.'],
+  ['A word that describes a verb is called an…','Adverb','Adjective','Noun','Pronoun'],
+  ['Choose the right word: ___ going to the library.','They’re','Their','There','Thare'],
+  ['How many syllables are in “education”?','4','3','5','2'],
+  ['Which punctuation mark ends a question?','Question mark','Period','Comma','Colon']
+ ],
+ history:[
+  ['Which continent is Egypt in?','Africa','Asia','Europe','South America'],
+  ['What is the capital of Japan?','Tokyo','Kyoto','Osaka','Seoul'],
+  ['Who built the pyramids of Giza?','Ancient Egyptians','Romans','Vikings','Aztecs'],
+  ['Which is the largest ocean?','Pacific','Atlantic','Indian','Arctic'],
+  ['The Great Wall is found in which country?','China','India','Peru','Mexico'],
+  ['Which river flows through Cairo?','The Nile','The Amazon','The Mekong','The Rhine'],
+  ['What is the capital of Malaysia?','Kuala Lumpur','Penang','Johor Bahru','Ipoh'],
+  ['What is the capital of Australia?','Canberra','Sydney','Melbourne','Perth'],
+  ['Who is credited with bringing the printing press to Europe?','Johannes Gutenberg','Isaac Newton','Marco Polo','Galileo']
+ ],
+ art:[
+  ['Which three colors are the primary colors of paint?','Red, yellow, blue','Red, green, blue','Orange, green, purple','Black, white, gray'],
+  ['Mixing blue and yellow paint makes…','Green','Purple','Orange','Brown'],
+  ['Who painted the Mona Lisa?','Leonardo da Vinci','Vincent van Gogh','Pablo Picasso','Claude Monet'],
+  ['A picture of a person is called a…','Portrait','Landscape','Still life','Mural'],
+  ['Mixing red and blue paint makes…','Purple','Green','Orange','Pink'],
+  ['Who painted “The Starry Night”?','Vincent van Gogh','Leonardo da Vinci','Rembrandt','Frida Kahlo'],
+  ['Which of these are warm colors?','Red, orange, yellow','Blue, green, purple','Gray, black, white','Teal, navy, mint'],
+  ['A sculpture is a…','Three-dimensional artwork','Flat drawing','Type of paint','Picture frame']
+ ],
+ music:[
+  ['How many strings does a standard violin have?','Four','Six','Five','Three'],
+  ['Which instrument has black and white keys?','Piano','Flute','Drum','Trumpet'],
+  ['The flute belongs to which instrument family?','Woodwind','Brass','Strings','Percussion'],
+  ['A group of people singing together is a…','Choir','Solo','Duet','Drum line'],
+  ['The five lines that music notes sit on are called the…','Staff','Scale','Chord','Beat'],
+  ['In music, “piano” means…','Soft','Loud','Fast','Slow'],
+  ['In music, “allegro” means…','Fast and lively','Slow','Very loud','Sad'],
+  ['Which of these is a percussion instrument?','Snare drum','Clarinet','Trombone','Harp']
+ ]
+};
+
+/* ---------- World generation ---------- */
+function hash(x,y,s){let h=(x*374761393+y*668265263+s*1442695041)|0;h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);
+  const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),d=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+d)*u*v}
+function fbm(x,y,s){return vnoise(x,y,s)*.55+vnoise(x*2,y*2,s+1)*.3+vnoise(x*4,y*4,s+2)*.15}
+
+const tiles=new Uint8Array(W*H), deco=new Uint8Array(W*H), occ=new Uint8Array(W*H), wet=new Uint8Array(W*H);
+for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const k=y*W+x, d=Math.hypot(x-70,y-72)/72;
+  const e=fbm(x*.07,y*.07,7)-Math.pow(d,3)*.55+.12, m=fbm(x*.09+50,y*.09+50,11);
+  let t=T.GRASS;
+  if(e<.30)t=T.WATER; else if(e<.345)t=T.SAND; else if(e>.72)t=T.STONE;
+  else if(m>.55&&hash(x,y,3)<.6)t=T.TREE;
+  else if(hash(x,y,5)<.035)deco[k]=1+((hash(x,y,6)*4)|0);
+  tiles[k]=t;
+}
+const BLD=BDEFS.map((b,i)=>({...b,i,dx:b.x+(b.w>>1),dy:b.y+b.h}));
+function setGrass(x,y){if(x<0||y<0||x>=W||y>=H)return;const k=y*W+x;tiles[k]=T.GRASS;deco[k]=0}
+for(let y=64;y<=86;y++)for(let x=54;x<=84;x++)setGrass(x,y);
+for(const b of BLD){
+  for(let y=b.y-2;y<=b.y+b.h+2;y++)for(let x=b.x-3;x<=b.x+b.w+2;x++)setGrass(x,y);
+  for(let y=b.y;y<b.y+b.h;y++)for(let x=b.x;x<b.x+b.w;x++)occ[y*W+x]=b.i+1;
+}
+function carve(x,y){if(x<0||y<0||x>=W||y>=H)return;const k=y*W+x;if(occ[k])return;tiles[k]=tiles[k]===T.WATER?T.BRIDGE:T.PATH;deco[k]=0}
+function carveH(y,x0,x1){for(let x=Math.min(x0,x1);x<=Math.max(x0,x1);x++){carve(x,y);carve(x,y+1)}}
+function carveV(x,y0,y1){for(let y=Math.min(y0,y1);y<=Math.max(y0,y1);y++){carve(x,y);carve(x+1,y)}}
+const HUBX=68,HUBY=66;
+carveV(HUBX,65,HUBY+1);
+for(const b of BLD){
+  if(b.id==='home')continue;
+  if(b.y<HUBY-2){carveH(HUBY,HUBX,b.dx);carveV(b.dx,b.dy,HUBY)}
+  else{const c=b.rx||b.x-3;carveH(HUBY,HUBX,c);carveV(c,HUBY,b.dy);carveH(b.dy,c,b.dx)}
+}
+
+/* ---------- State ---------- */
+const defaults=()=>({day:1,min:360,coins:30,kp:0,level:1,energy:100,
+  seeds:{math:3,science:2,language:2,history:0,art:0,music:0},
+  fruits:{math:0,science:0,language:0,history:0,art:0,music:0},
+  crops:{},tool:0,px:(HUBX+.5)*TS,py:68.5*TS,dir:'d',streak:0,rain:false});
+let S=defaults();
+const maxEn=()=>80+S.level*20;
+const KEY='scholars-acre-v1';
+const DV={u:[0,-1],d:[0,1],l:[-1,0],r:[1,0]};
+const NPCS=[],FX=[];
+let started=false,modalOpen=false,keyHook=null,useHeld=false,useCd=0,nearB=null,fade=0,hudT=0,saveT=0;
+const down=new Set(),tdir={up:0,down:0,left:0,right:0};
+const cam={x:0,y:0};
+
+/* ---------- Utilities ---------- */
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function fmtTime(){const h=Math.floor(S.min/60),m=Math.floor(S.min%60),ap=h>=12&&h<24?'PM':'AM';const hh=h%12===0?12:h%12;return hh+':'+String(m).padStart(2,'0')+' '+ap}
+let ac=null;
+function beep(f,d=.08,type='square',v=.025){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.value=f;g.gain.value=v;o.connect(g);g.connect(ac.destination);o.start();g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.stop(ac.currentTime+d)}catch(e){}}
+let tt=0;
+function toast(m,ms=2800){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)}
+function fx(x,y,txt,col){FX.push({x,y,t:1.3,txt,col:col||'#fff'})}
+function stageOf(c){const g=SUBJ[c.s].grow;return c.p>=g?3:c.p>=g*.66?2:c.p>0?1:0}
+function spend(n){if(S.energy<n){toast('Too tired! Stand by the farmhouse and press E to sleep.');return false}S.energy-=n;return true}
+
+/* ---------- HUD ---------- */
+function buildHotbar(){
+  const hb=$('hotbar');hb.innerHTML='';
+  for(let i=0;i<8;i++){
+    const b=document.createElement('button');b.className='slot';b.type='button';
+    if(i===0){b.title='Hoe: tills grass into soil';b.innerHTML='<span class="k">1</span><span class="n">Hoe</span>'}
+    else if(i===1){b.title='Watering can';b.innerHTML='<span class="k">2</span><span class="n">Can</span>'}
+    else{const s=ORDER[i-2];b.title=SUBJ[s].crop+' seeds';b.innerHTML='<span class="k">'+(i+1)+'</span><span class="sw" style="background:'+SUBJ[s].col+'"></span><span class="c"></span>'}
+    b.addEventListener('click',()=>selectSlot(i));
+    hb.appendChild(b);
+  }
+}
+function selectSlot(i){
+  if(i>=2){const s=ORDER[i-2];if(SUBJ[s].unlock>S.level){toast(SUBJ[s].crop+' seeds unlock at school level '+SUBJ[s].unlock+'.');return}}
+  S.tool=i;refresh();
+}
+function refresh(){
+  const me=maxEn();
+  $('sDay').textContent='Day '+S.day;$('sTime').textContent=fmtTime();
+  $('sCoins').textContent=Math.floor(S.coins);$('sKp').textContent=S.kp;
+  $('sEn').textContent=Math.ceil(S.energy)+'/'+me;
+  $('enBar').style.width=Math.max(0,100*S.energy/me)+'%';
+  $('enBar').style.background=S.energy/me<.25?'var(--bad)':'var(--leaf)';
+  const N=LEVELS[S.level];
+  const fr=ORDER.filter(s=>S.fruits[s]>0).map(s=>SUBJ[s].name+' '+S.fruits[s]).join(' · ')||'none yet';
+  $('goal').innerHTML=LEVELS[S.level-1].name+' (level '+S.level+' of 5)<br>'+(N?'Next: '+N.cost+' coins, '+N.kp+' knowledge':'Fully upgraded!')+'<br>Harvest: '+fr;
+  [...$('hotbar').children].forEach((b,i)=>{
+    b.classList.toggle('on',i===S.tool);
+    if(i>=2){const s=ORDER[i-2],lk=SUBJ[s].unlock>S.level;b.classList.toggle('lock',lk);b.querySelector('.c').textContent=lk?'':S.seeds[s]}
+  });
+}
+
+/* ---------- Modal ---------- */
+function openModal(html,btns,opts){
+  opts=opts||{};
+  const c=$('card');c.innerHTML=html;
+  const wrap=document.createElement('div');wrap.className='btns';
+  const mk=b=>{const e=document.createElement('button');e.type='button';e.className='btn '+(b.cls||'');e.textContent=b.t;e.disabled=!!b.off;e.addEventListener('click',b.fn);return e};
+  (btns||[]).forEach(b=>{
+    if(b.row){const r=document.createElement('div');r.className='rowb';const l=document.createElement('span');l.style.cssText='flex:1;font-size:13px';l.textContent=b.row.label;r.appendChild(l);b.row.btns.forEach(x=>r.appendChild(mk(x)));wrap.appendChild(r)}
+    else wrap.appendChild(mk(b));
+  });
+  c.appendChild(wrap);
+  $('modal').hidden=false;modalOpen=true;keyHook=opts.key||null;
+  down.clear();useHeld=false;
+  const first=wrap.querySelector('button:not(:disabled)');if(first&&!opts.noFocus)first.focus({preventScroll:true});
+}
+function closeModal(){$('modal').hidden=true;modalOpen=false;keyHook=null;down.clear()}
+
+/* ---------- Day cycle, saving ---------- */
+function newDay(forced){
+  for(const k in S.crops){const c=S.crops[k];if(wet[k]&&c.p<SUBJ[c.s].grow)c.p++}
+  wet.fill(0);
+  S.day++;S.min=360;S.streak=0;S.rain=Math.random()<.2;
+  S.energy=maxEn()*(forced?.65:1);
+  if(S.rain)for(const k in S.crops)wet[k]=1;
+  S.px=(HUBX+.5)*TS;S.py=68.5*TS;S.dir='d';
+  fade=1.4;save();refresh();
+  toast('Day '+S.day+'. '+(S.rain?'It is raining, so your crops are watered.':'A fresh morning. Water your crops!'),3600);
+}
+function save(){
+  try{const soil=[];for(let i=0;i<tiles.length;i++)if(tiles[i]===T.SOIL)soil.push(i);
+    localStorage.setItem(KEY,JSON.stringify({S,soil}))}catch(e){}
+}
+function loadSave(){
+  try{const raw=localStorage.getItem(KEY);if(!raw)return null;const d=JSON.parse(raw);return d&&d.S?d:null}catch(e){return null}
+}
+function applySave(d){
+  S=Object.assign(defaults(),d.S);
+  S.seeds=Object.assign(defaults().seeds,d.S.seeds);S.fruits=Object.assign(defaults().fruits,d.S.fruits);
+  (d.soil||[]).forEach(i=>{if(tiles[i]===T.GRASS)tiles[i]=T.SOIL});
+  if(S.rain)for(const k in S.crops)wet[k]=1;
+}
+
+/* ---------- Collision & movement ---------- */
+function blockedTile(tx,ty){
+  if(tx<0||ty<0||tx>=W||ty>=H)return true;
+  const k=ty*W+tx,t=tiles[k];
+  return t===T.WATER||t===T.TREE||t===T.STONE||occ[k]>0;
+}
+const blockedPx=(x,y)=>blockedTile(Math.floor(x/TS),Math.floor(y/TS));
+function canStand(x,y){const r=8;return!(blockedPx(x-r,y-4)||blockedPx(x+r,y-4)||blockedPx(x-r,y+6)||blockedPx(x+r,y+6))}
+function target(){const d=DV[S.dir];return[Math.floor(S.px/TS)+d[0],Math.floor((S.py-2)/TS)+d[1]]}
+
+/* ---------- Farming ---------- */
+function useTool(){
+  if(modalOpen||!started)return;
+  const[tx,ty]=target();
+  if(tx<0||ty<0||tx>=W||ty>=H)return;
+  const k=ty*W+tx,c=S.crops[k],t=tiles[k],cxp=(tx+.5)*TS,cyp=ty*TS;
+  if(c&&stageOf(c)===3){
+    if(!spend(1))return;
+    S.fruits[c.s]++;S.kp++;delete S.crops[k];
+    fx(cxp,cyp,'+1 '+SUBJ[c.s].crop,SUBJ[c.s].col);beep(700,.1);refresh();return;
+  }
+  if(S.tool===0){
+    if(occ[k]){toast('The hoe is for open grass.');return}
+    if(t===T.GRASS){if(!spend(3))return;tiles[k]=T.SOIL;deco[k]=0;beep(180,.06,'triangle');refresh()}
+    else if(t===T.SOIL)toast('Already tilled. Switch to seeds (3-8) or the can (2).');
+    else toast('You can only till grass.');
+  }else if(S.tool===1){
+    if(t===T.SOIL){if(wet[k]){toast('Already watered today.');return}if(!spend(1.5))return;wet[k]=1;beep(300,.07,'sine',.04);refresh()}
+    else toast('Water works on tilled soil.');
+  }else{
+    const s=ORDER[S.tool-2];
+    if(t!==T.SOIL){toast('Plant seeds on tilled soil. Use the hoe (1) on grass first.');return}
+    if(c){toast('Something is already growing here.');return}
+    if(S.seeds[s]<=0){toast('No '+SUBJ[s].crop+' seeds. Buy more in the farmhouse.');return}
+    if(!spend(1))return;
+    S.seeds[s]--;S.crops[k]={s:s,p:0};beep(420,.06,'triangle');refresh();
+  }
+}
+
+/* ---------- Buildings & menus ---------- */
+function nearBuilding(){
+  let best=null,bd=1e9;
+  for(const b of BLD){
+    const x0=b.x*TS,y0=b.y*TS,x1=(b.x+b.w)*TS,y1=(b.y+b.h)*TS;
+    const qx=Math.max(x0,Math.min(S.px,x1)),qy=Math.max(y0,Math.min(S.py,y1));
+    const d=Math.hypot(S.px-qx,S.py-qy);
+    if(d<TS*1.7&&d<bd){bd=d;best=b}
+  }
+  return best;
+}
+function interact(){
+  if(!started||modalOpen)return;
+  const b=nearBuilding();
+  if(b){beep(500,.06);openBuilding(b);return}
+  for(const n of NPCS){if(Math.hypot(n.x-S.px,n.y-S.py)<TS*1.6){
+    let m='Student: '+FACTS[Math.random()*FACTS.length|0];
+    if(Math.random()<.15){S.coins+=3;m+=' (They share 3 coins from the school fair.)';refresh()}
+    toast(m,4200);return}}
+  toast('Walk up to a building or a student and press E.');
+}
+function openBuilding(b){
+  if(b.kind==='home')openHome();
+  else if(b.kind==='school')openSchool();
+  else if(b.kind==='library')openLibrary(b);
+  else openSubject(b);
+}
+function openHome(){
+  openModal('<h2>Farmhouse</h2><p>Day '+S.day+', '+fmtTime()+'. Sleep to start a new day. Crops you watered will grow overnight.</p>',[
+    {t:'Sleep until morning',cls:'go',fn:()=>{closeModal();newDay(false)}},
+    {t:'Seed shop',fn:openShop},
+    {t:'Leave',fn:closeModal}]);
+}
+function buy(s,n){const c=SUBJ[s].cost*n;if(S.coins<c)return;S.coins-=c;S.seeds[s]+=n;beep(520);refresh();openShop()}
+function openShop(){
+  const rows=ORDER.filter(s=>SUBJ[s].unlock<=S.level).map(s=>{const d=SUBJ[s];
+    return{row:{label:d.crop+' seed, '+d.cost+' coins (own '+S.seeds[s]+', grows in '+d.grow+' days)',btns:[
+      {t:'Buy 1',off:S.coins<d.cost,fn:()=>buy(s,1)},{t:'Buy 5',off:S.coins<d.cost*5,fn:()=>buy(s,5)}]}}});
+  openModal('<h2>Seed shop</h2><p>You have <b style="color:var(--gold)">'+Math.floor(S.coins)+' coins</b>. Till soil, plant, then water every day.</p>',
+    rows.concat([{t:'Back',fn:openHome}]),{noFocus:true});
+}
+function sellAll(mult,only){
+  let total=0;
+  for(const s of ORDER){if(only&&s!==only)continue;total+=Math.round(S.fruits[s]*SUBJ[s].price*mult);S.fruits[s]=0}
+  S.coins+=total;beep(880,.12);refresh();return total;
+}
+function openSubject(b){
+  const s=SUBJ[b.subj],n=S.fruits[b.subj],price=Math.round(s.price*1.25);
+  openModal('<h2>'+b.name+'</h2><p>Take a class to earn coins and knowledge. This shop pays a premium for '+s.fruit.toLowerCase()+'.</p>',[
+    {t:'Take a class (quiz, 20 min)',cls:'go',fn:()=>startQuiz(b.subj)},
+    {t:'Sell '+n+' '+s.fruit+' at '+price+' coins each',off:n<1,fn:()=>{const g=sellAll(1.25,b.subj);toast('Sold for '+g+' coins.');openSubject(b)}},
+    {t:'Leave',fn:closeModal}]);
+}
+function openLibrary(b){
+  const tot=ORDER.reduce((a,s)=>a+S.fruits[s]*SUBJ[s].price,0),cnt=ORDER.reduce((a,s)=>a+S.fruits[s],0);
+  openModal('<h2>Library</h2><p>Quiz questions come from every subject you have unlocked. The library buys any harvest at the standard price.</p>',[
+    {t:'Take a mixed quiz (20 min)',cls:'go',fn:()=>startQuiz('mix')},
+    {t:'Sell all harvest ('+cnt+' items, '+tot+' coins)',off:cnt<1,fn:()=>{const g=sellAll(1,null);toast('Sold for '+g+' coins.');openLibrary(b)}},
+    {t:'Leave',fn:closeModal}]);
+}
+function openSchool(){
+  const L=LEVELS[S.level-1],N=LEVELS[S.level];
+  let html='<h2>'+L.name+'</h2><p>Level '+S.level+' of 5. '+NPCS.length+' students are enrolled.</p>';
+  const btns=[];
+  if(N){
+    const u=ORDER.find(s=>SUBJ[s].unlock===S.level+1);
+    html+='<p>Next: <b style="color:var(--chalk)">'+N.name+'</b> costs '+N.cost+' coins and '+N.kp+' knowledge. You have '+Math.floor(S.coins)+' coins and '+S.kp+' knowledge. An upgrade brings more students, more energy'+(u?' and unlocks '+SUBJ[u].crop+' seeds':'')+'.</p>';
+    btns.push({t:'Upgrade to '+N.name,cls:'go',off:S.coins<N.cost||S.kp<N.kp,fn:upgrade});
+  }else html+='<p>Your school is a full University. Keep growing and learning!</p>';
+  btns.push({t:'Leave',fn:closeModal});
+  openModal(html,btns);
+}
+function upgrade(){
+  const N=LEVELS[S.level];if(!N||S.coins<N.cost||S.kp<N.kp)return;
+  S.coins-=N.cost;S.level++;S.energy=Math.min(maxEn(),S.energy+20);
+  spawnStudents();beep(660,.15);setTimeout(()=>beep(880,.2),140);refresh();save();
+  if(S.level===5){
+    openModal('<h2>Your school is a University!</h2><p>The whole island now learns together. You reached the top level. Keep farming, quizzing and exploring as long as you like.</p>',[{t:'Keep playing',cls:'go',fn:closeModal}]);
+  }else openSchool();
+}
+
+/* ---------- Quizzes ---------- */
+let lastQ='';
+function mathQ(){
+  const L=S.level,r=n=>1+Math.floor(Math.random()*n);
+  const g=[
+    ()=>{const x=r(20),y=r(20);return[x+' + '+y+' = ?',x+y]},
+    ()=>{const x=r(25)+5,y=r(x-1);return[x+' − '+y+' = ?',x-y]},
+    ()=>{const x=r(9),y=r(9);return[x+' × '+y+' = ?',x*y]}
+  ];
+  if(L>=2)g.push(()=>{const x=r(60)+20,y=r(40);return[x+' + '+y+' = ?',x+y]},()=>{const x=r(12),y=r(12);return[x+' × '+y+' = ?',x*y]},()=>{const y=r(9)+1,a=r(10);return[(y*a)+' ÷ '+y+' = ?',a]});
+  if(L>=3)g.push(()=>{const x=r(9)+1,y=r(9)+1;return['A rectangle is '+x+' m by '+y+' m. What is its area in m²?',x*y]},()=>{const x=r(9)+1,y=r(9)+1;return['A rectangle is '+x+' m by '+y+' m. What is its perimeter in m?',2*(x+y)]},()=>{const a=r(20)*2;return['What is half of '+(a*2)+'?',a]});
+  if(L>=4)g.push(()=>{const a=r(9)*20,p=[10,25,50][r(3)-1];return['What is '+p+'% of '+a+'?',a*p/100]},()=>{const x=r(12)+2;return['What is '+x+'² ?',x*x]},()=>{const a=r(9),b=r(20)+a;return['Solve for x:  x + '+a+' = '+b,b-a]});
+  if(L>=5)g.push(()=>{const a=r(9)+1,b=r(12),c=r(20);return[a+' × '+b+' + '+c+' = ?',a*b+c]});
+  const[q,a]=g[Math.random()*g.length|0]();
+  const set=new Set([a]);const sp=Math.max(3,Math.round(a*.2));let n=0;
+  while(set.size<4&&n++<80){let w=a+Math.round((Math.random()*2-1)*sp);if(w<0)w=-w+1;if(w!==a)set.add(w)}
+  while(set.size<4)set.add(a+set.size+7);
+  return{q:q,ans:String(a),opts:shuffle([...set].map(String)),subj:'math'};
+}
+function pickQ(key){
+  let k=key;
+  if(k==='mix'){const pool=ORDER.filter(s=>SUBJ[s].unlock<=S.level);k=pool[Math.random()*pool.length|0]}
+  if(k==='math')return mathQ();
+  const bank=BANK[k];let q;let n=0;
+  do{q=bank[Math.random()*bank.length|0]}while(q[0]===lastQ&&n++<20);
+  lastQ=q[0];
+  return{q:q[0],ans:q[1],opts:shuffle(q.slice(1)),subj:k};
+}
+function startQuiz(key){
+  const Q=pickQ(key);
+  const lab=key==='mix'?'Library quiz: '+SUBJ[Q.subj].name:SUBJ[Q.subj].name+' class';
+  let done=false;
+  const btns=Q.opts.map((o,i)=>({t:(i+1)+'.  '+o,fn:()=>answer(i)}));
+  openModal('<h2>'+lab+'</h2><p class="tag">Streak: '+S.streak+'  ·  Level '+S.level+' questions</p><div class="q">'+Q.q+'</div>',btns,{noFocus:true,key:e=>{const n=+e.key;if(n>=1&&n<=4&&!done)answer(n-1);else if(done&&e.key==='Enter')startQuiz(key)}});
+  function answer(i){
+    if(done)return;done=true;
+    const ok=Q.opts[i]===Q.ans,c=$('card'),bs=[...c.querySelectorAll('.btns > .btn')];
+    bs.forEach((b,j)=>{b.disabled=true;if(Q.opts[j]===Q.ans)b.classList.add('ok');else if(j===i)b.classList.add('no')});
+    let msg;
+    if(ok){const gain=6+S.level*3+Math.min(S.streak,5);S.coins+=gain;S.kp++;S.streak++;msg='Correct! +'+gain+' coins and +1 knowledge.';beep(700,.1);setTimeout(()=>beep(930,.12),90)}
+    else{S.streak=0;msg='Not quite. The answer is '+Q.ans+'.';beep(160,.2,'sawtooth')}
+    S.min+=20;refresh();
+    const p=document.createElement('p');p.style.color=ok?'var(--leaf)':'var(--bad)';p.style.fontWeight='800';p.textContent=msg;c.insertBefore(p,c.querySelector('.btns'));
+    const w=document.createElement('div');w.className='btns';
+    const nx=document.createElement('button');nx.type='button';nx.className='btn go';nx.textContent='Next question (Enter)';nx.addEventListener('click',()=>startQuiz(key));
+    const dn=document.createElement('button');dn.type='button';dn.className='btn';dn.textContent='Done';dn.addEventListener('click',closeModal);
+    w.appendChild(nx);w.appendChild(dn);c.appendChild(w);nx.focus({preventScroll:true});
+  }
+}
+
+/* ---------- Students ---------- */
+const SHIRTS=['#d9534f','#5b8dd9','#e0a43a','#7a63d6','#43c59e','#d8527d','#e8e0cf'],HAIRS=['#2a1a10','#5a3a1c','#c9a64a','#111','#7a2b1c'];
+function spawnStudents(){
+  const sc=BLD.find(b=>b.id==='school'),want=Math.min(24,4*S.level);
+  let guard=0;
+  while(NPCS.length<want&&guard++<300){
+    const tx=sc.dx+Math.round((Math.random()*2-1)*7),ty=sc.dy+Math.floor(Math.random()*8);
+    if(blockedTile(tx,ty)||tiles[ty*W+tx]===T.SOIL)continue;
+    const x=(tx+.5)*TS,y=(ty+.5)*TS;
+    NPCS.push({x,y,hx:x,hy:y,dx:0,dy:0,t:Math.random()*2,dir:'d',shirt:SHIRTS[Math.random()*SHIRTS.length|0],hair:HAIRS[Math.random()*HAIRS.length|0]});
+  }
+}
+function updateNPC(n,dt){
+  n.t-=dt;
+  if(n.t<=0){
+    n.t=1+Math.random()*2.5;
+    if(Math.random()<.4){n.dx=n.dy=0}
+    else{const a=Math.floor(Math.random()*4);n.dx=[1,-1,0,0][a];n.dy=[0,0,1,-1][a]}
+    if(Math.hypot(n.x-n.hx,n.y-n.hy)>TS*6){n.dx=Math.sign(n.hx-n.x);n.dy=0}
+  }
+  if(n.dx||n.dy){
+    const sp=34*dt,nx=n.x+n.dx*sp,ny=n.y+n.dy*sp;
+    if(canStand(nx,ny)&&!(Math.abs(nx-S.px)<14&&Math.abs(ny-S.py)<14)){n.x=nx;n.y=ny;n.dir=n.dx?(n.dx<0?'l':'r'):(n.dy<0?'u':'d')}else n.dx=n.dy=0;
+  }
+}
+
+/* ---------- Minimap ---------- */
+const mm0=document.createElement('canvas');mm0.width=W;mm0.height=H;
+(function(){
+  const g=mm0.getContext('2d'),im=g.createImageData(W,H);
+  const col={[T.GRASS]:[121,184,95],[T.WATER]:[63,143,196],[T.TREE]:[52,128,66],[T.PATH]:[207,171,114],[T.SAND]:[230,215,156],[T.STONE]:[141,153,155],[T.SOIL]:[110,75,48],[T.BRIDGE]:[162,113,63]};
+  for(let i=0;i<W*H;i++){const c=col[tiles[i]]||[0,0,0];im.data[i*4]=c[0];im.data[i*4+1]=c[1];im.data[i*4+2]=c[2];im.data[i*4+3]=255}
+  g.putImageData(im,0,0);
+})();
+const mmx=$('mm').getContext('2d');
+function drawMini(t){
+  mmx.imageSmoothingEnabled=false;mmx.clearRect(0,0,W,H);mmx.drawImage(mm0,0,0);
+  for(const b of BLD){mmx.fillStyle=b.col;mmx.fillRect(b.x,b.y,b.w,b.h);mmx.strokeStyle='#fff';mmx.lineWidth=1;mmx.strokeRect(b.x+.5,b.y+.5,b.w-1,b.h-1)}
+  mmx.strokeStyle='rgba(255,255,255,.75)';mmx.lineWidth=1;mmx.strokeRect(cam.x/TS,cam.y/TS,vw/Z/TS,vh/Z/TS);
+  const bl=Math.floor(t/350)%2===0;
+  mmx.fillStyle='#111';mmx.fillRect(S.px/TS-3,S.py/TS-3,6,6);mmx.fillStyle=bl?'#fff':'#f4c24f';mmx.fillRect(S.px/TS-2,S.py/TS-2,4,4);
+}
+function openBigMap(){
+  if(modalOpen)return;
+  openModal('<h2>Island map</h2><canvas id="bigmap" width="560" height="560"></canvas><p>Buildings are labeled. The white dot is you. Paths and bridges lead from the farmhouse to every building.</p>',[{t:'Close',fn:closeModal}]);
+  const c=$('bigmap'),g=c.getContext('2d');g.imageSmoothingEnabled=false;g.drawImage(mm0,0,0,560,560);
+  g.font='bold 11px Nunito,sans-serif';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#10262a';g.fillStyle='#f4efe0';
+  for(const b of BLD){g.fillStyle=b.col;g.fillRect(b.x*4,b.y*4,b.w*4,b.h*4);g.strokeStyle='#fff';g.lineWidth=1.5;g.strokeRect(b.x*4,b.y*4,b.w*4,b.h*4);
+    g.lineWidth=3;g.strokeStyle='#10262a';g.fillStyle='#f4efe0';g.strokeText(b.name,(b.x+b.w/2)*4,b.y*4-4);g.fillText(b.name,(b.x+b.w/2)*4,b.y*4-4)}
+  g.fillStyle='#111';g.fillRect(S.px/TS*4-5,S.py/TS*4-5,10,10);g.fillStyle='#fff';g.fillRect(S.px/TS*4-3,S.py/TS*4-3,6,6);
+}
+$('mini').addEventListener('click',openBigMap);
+
+/* ---------- Rendering ---------- */
+let vw=0,vh=0,dpr=1,Z=1;
+function resize(){
+  dpr=Math.min(window.devicePixelRatio||1,2);
+  vw=document.documentElement.clientWidth||window.innerWidth;
+  vh=document.documentElement.clientHeight||window.innerHeight;
+  cv.width=Math.round(vw*dpr);cv.height=Math.round(vh*dpr);
+  Z=Math.max(.85,Math.min(1.5,Math.min(vw/760,vh/520)));
+}
+const GR=['#79b85f','#73b159','#80bf66','#6eaa56'];
+const fillT=(x,y,c)=>{cx.fillStyle=c;cx.fillRect(x,y,TS+1,TS+1)};
+function drawCrop(c,px,py,t){
+  const s=stageOf(c),col=SUBJ[c.s].col;
+  if(s===0){cx.fillStyle='#d8c9a0';cx.fillRect(px+11,py+19,3,3);cx.fillRect(px+19,py+16,3,3);return}
+  cx.fillStyle='#4f9c45';
+  if(s===1){cx.fillRect(px+15,py+16,2,10);cx.fillRect(px+10,py+15,6,3);cx.fillRect(px+16,py+13,6,3);return}
+  if(s===2){cx.fillRect(px+15,py+8,3,18);cx.fillRect(px+8,py+14,8,3);cx.fillRect(px+17,py+10,8,3);cx.fillStyle='#6cc25b';cx.fillRect(px+9,py+13,3,2);cx.fillRect(px+21,py+9,3,2);return}
+  cx.fillRect(px+15,py+8,3,18);cx.fillRect(px+7,py+13,9,3);cx.fillRect(px+17,py+10,9,3);
+  const b=Math.sin(t/300+px)*1;
+  cx.fillStyle='#0b1b1e';[[10,12],[22,9],[16,5]].forEach(p=>{cx.beginPath();cx.arc(px+p[0],py+p[1]+b,6,0,7);cx.fill()});
+  cx.fillStyle=col;[[10,12],[22,9],[16,5]].forEach(p=>{cx.beginPath();cx.arc(px+p[0],py+p[1]+b,4.5,0,7);cx.fill()});
+  cx.fillStyle='rgba(255,255,255,.75)';[[8.5,10.5],[20.5,7.5],[14.5,3.5]].forEach(p=>cx.fillRect(px+p[0],py+p[1]+b,2,2));
+}
+function drawTile(x,y,t){
+  const k=y*W+x,tt=tiles[k],px=x*TS,py=y*TS,h=hash(x,y,9);
+  switch(tt){
+    case T.WATER:
+      fillT(px,py,'#3f8fc4');
+      if(h>.7){cx.fillStyle='rgba(255,255,255,.3)';cx.fillRect(px+6+Math.sin(t/700+x*.7+y)*3,py+10+(h*10|0),12,2)}
+      break;
+    case T.SAND:
+      fillT(px,py,'#e6d79c');if(h>.6){cx.fillStyle='#d2c283';cx.fillRect(px+(h*20|0),py+(h*37%24|0),3,2)}break;
+    case T.STONE:
+      fillT(px,py,'#8d999b');cx.fillStyle='#7a8688';cx.fillRect(px+3,py+4,13,10);cx.fillRect(px+17,py+16,11,11);
+      cx.fillStyle='#a9b4b5';cx.fillRect(px+3,py+4,13,2);cx.fillRect(px+17,py+16,11,2);break;
+    case T.PATH:
+      fillT(px,py,'#cfab72');cx.fillStyle='#b8935c';cx.fillRect(px+(h*22|0),py+(h*31%24|0),3,3);cx.fillRect(px+((h*97)%22|0),py+((h*53)%26|0),2,2);break;
+    case T.BRIDGE:
+      fillT(px,py,'#3f8fc4');cx.fillStyle='#a2713f';cx.fillRect(px,py+1,TS,TS-2);cx.fillStyle='#7d5530';for(let i=0;i<4;i++)cx.fillRect(px,py+i*8+7,TS,1);break;
+    case T.SOIL:{
+      const w=wet[k]===1;
+      fillT(px,py,w?'#4b3321':'#6e4b30');cx.fillStyle=w?'#3a281a':'#5a3c25';cx.fillRect(px,py+7,TS,2);cx.fillRect(px,py+15,TS,2);cx.fillRect(px,py+23,TS,2);
+      const c=S.crops[k];if(c)drawCrop(c,px,py,t);break;}
+    default:{
+      fillT(px,py,GR[(h*4)|0]);
+      if(h>.86){cx.fillStyle='#5f9a4a';cx.fillRect(px+8,py+14,2,6);cx.fillRect(px+11,py+16,2,4)}
+      const d=deco[k];
+      if(d){cx.fillStyle=['','#f2f2f2','#f4c24f','#e0668a','#8f7be0'][d];cx.fillRect(px+13,py+13,4,4);cx.fillStyle='#e8c030';cx.fillRect(px+14,py+14,2,2)}
+    }
+  }
+}
+function drawTree(x,y){
+  const px=x*TS,py=y*TS,h=hash(x,y,4),r=13+h*3;
+  cx.fillStyle='rgba(0,0,0,.18)';cx.beginPath();cx.ellipse(px+16,py+30,12,4,0,0,7);cx.fill();
+  cx.fillStyle='#6b4a2c';cx.fillRect(px+13,py+16,6,15);
+  cx.fillStyle='#2f7a3a';cx.beginPath();cx.arc(px+16,py+9,r,0,7);cx.fill();
+  cx.fillStyle='#3f9a4a';cx.beginPath();cx.arc(px+12,py+5,r*.6,0,7);cx.fill();
+  cx.fillStyle='#58b25c';cx.beginPath();cx.arc(px+9,py+2,r*.28,0,7);cx.fill();
+}
+function person(x,y,dir,walk,t,shirt,hair,cap){
+  const bob=walk?Math.sin(t/90)*1.4:0,lg=walk?Math.sin(t/90)*3:0;
+  cx.fillStyle='rgba(0,0,0,.25)';cx.beginPath();cx.ellipse(x,y+1,9,4,0,0,7);cx.fill();
+  cx.fillStyle='#35405a';cx.fillRect(x-5,y-8,4,8+lg*.3);cx.fillRect(x+1,y-8,4,8-lg*.3);
+  cx.fillStyle=shirt;cx.fillRect(x-7,y-20+bob,14,13);
+  if(dir==='u'){cx.fillStyle='#8a5a33';cx.fillRect(x-6,y-19+bob,12,10)}
+  else if(dir==='l'||dir==='r'){cx.fillStyle='#8a5a33';cx.fillRect(x+(dir==='l'?3:-8),y-18+bob,5,9)}
+  cx.fillStyle=shirt;cx.fillRect(x-9,y-19+bob,3,9);cx.fillRect(x+6,y-19+bob,3,9);
+  cx.fillStyle='#f1c7a0';cx.beginPath();cx.arc(x,y-26+bob,7,0,7);cx.fill();
+  cx.fillStyle=hair;cx.beginPath();cx.arc(x,y-28+bob,7,Math.PI,0);cx.fill();
+  if(dir==='u')cx.fillRect(x-7,y-28+bob,14,6);
+  if(dir!=='u'){cx.fillStyle='#222';const ex=dir==='r'?1:-3;cx.fillRect(x+ex,y-26+bob,2,2);if(dir==='d')cx.fillRect(x+1,y-26+bob,2,2)}
+  if(cap){cx.fillStyle='#1b1b24';cx.beginPath();cx.moveTo(x-10,y-34+bob);cx.lineTo(x,y-38+bob);cx.lineTo(x+10,y-34+bob);cx.lineTo(x,y-30+bob);cx.closePath();cx.fill();cx.fillRect(x-5,y-34+bob,10,4);cx.fillStyle='#f4c24f';cx.fillRect(x+8,y-34+bob,2,7)}
+}
+function drawBuilding(b,t){
+  const x=b.x*TS,y=b.y*TS,w=b.w*TS,h=b.h*TS,wt=y+TS*.9,wh=h-TS*.9;
+  cx.fillStyle='rgba(0,0,0,.2)';cx.fillRect(x+4,y+h-4,w,8);
+  cx.fillStyle='#eadfc4';cx.fillRect(x,wt,w,wh);
+  cx.fillStyle='#d6c7a3';cx.fillRect(x,y+h-10,w,10);
+  cx.strokeStyle=(b.kind==='school'&&S.level>=3)?'#f4c24f':'#8a7a58';cx.lineWidth=2;cx.strokeRect(x+1,wt,w-2,wh-1);
+  let rc=b.col;if(b.kind==='school')rc=['#c8483f','#b8402f','#3b64b5','#2f8a5c','#6a3fb5'][S.level-1];
+  const top=y-4,bot=wt+6;
+  cx.fillStyle=rc;cx.beginPath();cx.moveTo(x-10,bot);cx.lineTo(x+14,top);cx.lineTo(x+w-14,top);cx.lineTo(x+w+10,bot);cx.closePath();cx.fill();
+  cx.strokeStyle='rgba(0,0,0,.2)';cx.lineWidth=2;
+  [y+8,y+18].forEach(yy=>{const f=(yy-top)/(bot-top);cx.beginPath();cx.moveTo(x+14-24*f,yy);cx.lineTo(x+w-14+24*f,yy);cx.stroke()});
+  cx.fillStyle='rgba(0,0,0,.22)';cx.fillRect(x-10,bot-3,w+20,3);
+  if(b.kind==='home'){cx.fillStyle='#7a4a3a';cx.fillRect(x+w-30,y-12,10,18)}
+  if(b.kind==='subject'){cx.fillStyle='#4a3a28';cx.fillRect(x+w/2-1,top-18,2,20);cx.fillStyle=SUBJ[b.subj].col;cx.fillRect(x+w/2+1,top-18,14,8)}
+  if(b.kind==='library'){cx.fillStyle='#4a3a28';cx.fillRect(x+w/2-1,top-18,2,20);cx.fillStyle='#f4efe0';cx.fillRect(x+w/2+1,top-18,14,8)}
+  if(b.kind==='school'){
+    cx.fillStyle='#eadfc4';cx.fillRect(x+w/2-13,top-22,26,22);cx.strokeStyle='#8a7a58';cx.strokeRect(x+w/2-13,top-22,26,22);
+    cx.fillStyle=rc;cx.beginPath();cx.moveTo(x+w/2-17,top-22);cx.lineTo(x+w/2,top-38);cx.lineTo(x+w/2+17,top-22);cx.closePath();cx.fill();
+    cx.fillStyle='#f4c24f';cx.beginPath();cx.arc(x+w/2,top-12,5,0,7);cx.fill();
+    for(let i=0;i<S.level;i++){const fx=x+24+i*((w-60)/Math.max(1,4));cx.fillStyle='#4a3a28';cx.fillRect(fx,top-14,2,16);cx.fillStyle=ORDER.length?SUBJ[ORDER[i]].col:'#fff';cx.fillRect(fx+2,top-14,10,6)}
+  }
+  cx.font='700 11px "Pixelify Sans",ui-monospace,monospace';cx.textAlign='center';cx.textBaseline='middle';
+  const tw=cx.measureText(b.name).width;cx.fillStyle='#2a1d12';cx.fillRect(x+w/2-tw/2-7,wt+9,tw+14,17);cx.fillStyle='#f4efe0';cx.fillText(b.name,x+w/2,wt+18);
+  const wy=wt+36;
+  for(let i=0;i<b.w;i++){if(i===(b.w>>1)||i%2)continue;const wx=x+i*TS+7;cx.fillStyle='#8cc7e8';cx.fillRect(wx,wy,18,14);cx.strokeStyle='#5a6a73';cx.lineWidth=2;cx.strokeRect(wx,wy,18,14);cx.beginPath();cx.moveTo(wx+9,wy);cx.lineTo(wx+9,wy+14);cx.stroke()}
+  const dx=b.dx*TS;cx.fillStyle='#5a3a22';cx.fillRect(dx+3,y+h-TS+3,TS-6,TS-3);cx.fillStyle='#f4c24f';cx.fillRect(dx+TS-10,y+h-TS*.5,3,3);
+  if(nearB===b&&!modalOpen){const by=y+h-TS-12+Math.sin(t/200)*2;cx.fillStyle='#f4efe0';cx.beginPath();cx.arc(dx+16,by,10,0,7);cx.fill();cx.strokeStyle='#10262a';cx.lineWidth=2;cx.stroke();cx.fillStyle='#10262a';cx.font='800 13px Nunito,sans-serif';cx.fillText('E',dx+16,by+1)}
+}
+function darkness(){const h=S.min/60;let a=0;if(h<7)a=.38*(7-h);else if(h>=17.5)a=Math.min(.62,(h-17.5)/4.5*.62);if(S.rain)a+=.1;return Math.min(.7,a)}
+function render(t){
+  cx.setTransform(dpr*Z,0,0,dpr*Z,0,0);
+  const vwW=vw/Z,vhW=vh/Z;
+  cx.fillStyle='#3f8fc4';cx.fillRect(0,0,vwW,vhW);
+  cx.save();cx.translate(-Math.round(cam.x),-Math.round(cam.y));
+  const x0=Math.max(0,Math.floor(cam.x/TS)),x1=Math.min(W-1,Math.floor((cam.x+vwW)/TS)),y0=Math.max(0,Math.floor(cam.y/TS)),y1=Math.min(H-1,Math.floor((cam.y+vhW)/TS));
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)drawTile(x,y,t);
+  if(started&&!modalOpen){const[tx,ty]=target();cx.strokeStyle='rgba(255,255,255,.85)';cx.lineWidth=2;cx.setLineDash([5,4]);cx.strokeRect(tx*TS+2,ty*TS+2,TS-4,TS-4);cx.setLineDash([])}
+  const spr=[];
+  for(let y=Math.max(0,y0-1);y<=Math.min(H-1,y1+1);y++)for(let x=x0;x<=x1;x++)if(tiles[y*W+x]===T.TREE)spr.push({y:(y+1)*TS,f:()=>drawTree(x,y)});
+  for(const b of BLD){if((b.x+b.w)*TS<cam.x-40||b.x*TS>cam.x+vwW+40||(b.y+b.h)*TS<cam.y-60||(b.y-2)*TS>cam.y+vhW)continue;spr.push({y:(b.y+b.h)*TS-2,f:()=>drawBuilding(b,t)})}
+  for(const n of NPCS)spr.push({y:n.y,f:()=>person(n.x,n.y,n.dir,n.dx||n.dy,t,n.shirt,n.hair,false)});
+  const mv=!!(down.size||tdir.up||tdir.down||tdir.left||tdir.right)&&!modalOpen;
+  spr.push({y:S.py,f:()=>person(S.px,S.py,S.dir,mv,t,'#3d7ed6','#3a2412',true)});
+  spr.sort((a,b)=>a.y-b.y);spr.forEach(s=>s.f());
+  cx.font='800 12px Nunito,sans-serif';cx.textAlign='center';cx.textBaseline='alphabetic';cx.lineWidth=3;cx.strokeStyle='#10262a';
+  for(const f of FX){cx.globalAlpha=Math.min(1,f.t*2);cx.strokeText(f.txt,f.x,f.y);cx.fillStyle=f.col;cx.fillText(f.txt,f.x,f.y)}
+  cx.globalAlpha=1;cx.restore();
+  const a=darkness();
+  if(a>0){cx.fillStyle='rgba(10,18,60,'+a.toFixed(3)+')';cx.fillRect(0,0,vwW,vhW)}
+  if(S.rain){cx.strokeStyle='rgba(190,215,255,.5)';cx.lineWidth=1;cx.beginPath();for(let i=0;i<110;i++){const rx=(i*97+t*.25)%(vwW+40),ry=(i*53+t*.9)%vhW;cx.moveTo(rx,ry);cx.lineTo(rx-4,ry+9)}cx.stroke()}
+  if(fade>0){cx.fillStyle='rgba(0,0,0,'+Math.min(1,fade)+')';cx.fillRect(0,0,vwW,vhW)}
+}
+
+/* ---------- Update loop ---------- */
+function snapCam(){cam.x=S.px-vw/Z/2;cam.y=S.py-vh/Z/2}
+let last=0;
+function loop(ts){
+  const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
+  if(started&&!modalOpen){
+    S.min+=dt*7.5;
+    if(S.min>=1440){toast('It got late. You head home and fall asleep.');newDay(true)}
+    let mx=0,my=0;
+    if(down.has('a')||down.has('arrowleft')||tdir.left)mx-=1;
+    if(down.has('d')||down.has('arrowright')||tdir.right)mx+=1;
+    if(down.has('w')||down.has('arrowup')||tdir.up)my-=1;
+    if(down.has('s')||down.has('arrowdown')||tdir.down)my+=1;
+    if(mx||my){
+      const l=Math.hypot(mx,my);mx/=l;my/=l;
+      S.dir=Math.abs(mx)>Math.abs(my)?(mx<0?'l':'r'):(my<0?'u':'d');
+      const sp=150*dt,nx=S.px+mx*sp;if(canStand(nx,S.py))S.px=nx;
+      const ny=S.py+my*sp;if(canStand(S.px,ny))S.py=ny;
+    }
+    if(useHeld){useCd-=dt;if(useCd<=0){useTool();useCd=.28}}
+    nearB=nearBuilding();
+  }else nearB=null;
+  if(started)for(const n of NPCS)updateNPC(n,dt);
+  for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.t-=dt;f.y-=22*dt;if(f.t<=0)FX.splice(i,1)}
+  if(fade>0)fade-=dt*.9;
+  const k=1-Math.exp(-9*dt),tx=S.px-vw/Z/2,ty=S.py-vh/Z/2;
+  cam.x+=(tx-cam.x)*k;cam.y+=(ty-cam.y)*k;
+  cam.x=Math.max(0,Math.min(W*TS-vw/Z,cam.x));cam.y=Math.max(0,Math.min(H*TS-vh/Z,cam.y));
+  hudT+=dt;if(hudT>.25){hudT=0;refresh()}
+  if(started){saveT+=dt;if(saveT>15){saveT=0;save()}}
+  render(ts);drawMini(ts);
+  requestAnimationFrame(loop);
+}
+
+/* ---------- Input ---------- */
+addEventListener('keydown',e=>{
+  const k=e.key.toLowerCase();
+  if(k==='f'&&!e.repeat&&!modalOpen){toggleFS();return}
+  if(modalOpen){
+    if(k==='escape'){closeModal();return}
+    if(keyHook)keyHook(e);
+    return;
+  }
+  if(!started)return;
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+  if('wasd'.includes(k)&&k.length===1||k.startsWith('arrow'))down.add(k);
+  else if(k===' '||k==='enter'){if(!e.repeat){useTool();useCd=.28}useHeld=true}
+  else if(k==='e'&&!e.repeat)interact();
+  else if(k==='m'&&!e.repeat)openBigMap();
+  else if(k>='1'&&k<='8')selectSlot(+k-1);
+  else if(k==='['||k===']'){const d=k===']'?1:-1;let i=S.tool;for(let n=0;n<8;n++){i=(i-2+d+6)%6+2;if(SUBJ[ORDER[i-2]].unlock<=S.level)break}selectSlot(i)}
+});
+addEventListener('keyup',e=>{const k=e.key.toLowerCase();down.delete(k);if(k===' '||k==='enter')useHeld=false});
+addEventListener('blur',()=>{down.clear();useHeld=false;for(const d in tdir)tdir[d]=0});
+document.querySelectorAll('#dpad [data-d]').forEach(b=>{
+  const d=b.dataset.d,on=e=>{e.preventDefault();tdir[d]=1},off=()=>{tdir[d]=0};
+  b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);
+});
+$('bUse').addEventListener('pointerdown',e=>{e.preventDefault();useTool();useCd=.28;useHeld=true});
+['pointerup','pointerleave','pointercancel'].forEach(ev=>$('bUse').addEventListener(ev,()=>{useHeld=false}));
+$('bTalk').addEventListener('pointerdown',e=>{e.preventDefault();interact()});
+if(window.matchMedia('(pointer:coarse)').matches||'ontouchstart' in window)$('touch').classList.add('show');
+addEventListener('resize',resize);
+
+/* ---------- Start ---------- */
+function begin(saved){
+  if(saved)applySave(saved);
+  started=true;spawnStudents();snapCam();refresh();closeModal();
+  toast(saved?'Welcome back to Scholar’s Acre.':'Pick the hoe (1), face some grass and press Space. Plant seeds (3), then water (2).',5200);
+}
+function intro(){
+  const sv=loadSave();
+  const btns=[];
+  if(sv)btns.push({t:'Continue (day '+sv.S.day+', level '+(sv.S.level||1)+')',cls:'go',fn:()=>begin(sv)});
+  btns.push({t:sv?'Start a new game':'Start playing',cls:sv?'':'go',fn:()=>{try{localStorage.removeItem(KEY)}catch(e){}begin(null)}});
+  openModal('<h2>Scholar’s Acre</h2><p>Farm knowledge crops, answer questions in town, and grow a tiny schoolhouse into a university. The island is big, so explore the paths.</p>'+
+    '<div class="keys"><b>Move</b><span>WASD, arrows, or touch D-pad</span><b>Use tool</b><span>Space or USE</span><b>Talk / enter</b><span>E or TALK near a building</span><b>Tools</b><span>1–8, M map, F fullscreen</span></div>',btns,{noFocus:false});
+}
+resize();buildHotbar();refresh();snapCam();intro();
+requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
+```[cite: 4]
+
+### 2. Push to GitHub Pages
+In Git Bash inside `~/OneDrive/Desktop/Study matriks/ino project II`, run[cite: 1]:
+```bash
+git add index.html
+git commit -m "Replace game with Scholar's Acre"
+git push
