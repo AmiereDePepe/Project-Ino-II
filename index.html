@@ -1,209 +1,66 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>iMatrik Valley — Action RPG & Quiz</title>
-  <link rel="stylesheet" href="styles.css" />
-</head>
-<body>
-  <header class="topbar">
-    <div class="brand-badge">
-      <span class="badge-star">⚔️</span>
-      <span>iMATRIK VALLEY</span>
-    </div>
-    <div class="hud-stats" id="hud-stats">
-      <span class="hud-pill">❤️ <strong id="hud-hp">100</strong>/100</span>
-      <span class="hud-pill">🪙 <strong id="hud-coins">50</strong></span>
-      <span class="hud-pill">📜 <strong id="hud-missions">0</strong></span>
-    </div>
-    <div class="topbar-actions">
-      <button type="button" id="btn-lang" class="nav-btn">🌐 BM / EN</button>
-      <button type="button" id="btn-wardrobe" class="nav-btn">🎒 Wardrobe & Shop</button>
-      <button type="button" id="btn-map-loader" class="nav-btn">🗺️ Load Tiled Map</button>
-      <button type="button" id="btn-sheets" class="nav-btn">📊 Google Sheets</button>
-      <button type="button" id="btn-sound" class="nav-btn">🔊 Sound ON</button>
-    </div>
-  </header>
-
-  <main class="app-shell">
-    <!-- SCREEN 1: CHARACTER & VILLAGE ENTRY -->
-    <section id="screen-start" class="screen active">
-      <div class="card start-card">
-        <div class="hero-icons">🌾 ⚔️ 👾 🏆</div>
-        <span class="pill-tag" id="lbl-tag">KSSR / DLP YEAR 4 ACTION RPG</span>
-        <h1 class="game-title">iMATRIK VALLEY</h1>
-        <p class="game-desc" id="lbl-desc">
-          Explore the pixel village, talk to villagers for missions, defeat forest monsters, and earn coins to customize your hero!
-        </p>
-
-        <div class="lang-switch-row">
-          <button type="button" id="pick-en" class="lang-btn active">🇬🇧 English (DLP)</button>
-          <button type="button" id="pick-bm" class="lang-btn">🇲🇾 Bahasa Melayu</button>
-        </div>
-
-        <div class="setup-grid">
-          <div class="setup-box">
-            <label for="player-name" id="lbl-name">1. HERO NAME</label>
-            <div class="name-row">
-              <input type="text" id="player-name" placeholder="Enter hero name..." maxlength="16" />
-              <button type="button" id="btn-random-name" class="secondary-btn">🎲</button>
-            </div>
-          </div>
-
-          <div class="setup-box">
-            <label id="lbl-gender">2. HERO BASE</label>
-            <div class="gender-row">
-              <button type="button" id="pick-boy" class="gender-btn active">👦 Boy Hero</button>
-              <button type="button" id="pick-girl" class="gender-btn">👧 Girl Hero</button>
-            </div>
-          </div>
-        </div>
-
-        <button type="button" id="btn-enter-world" class="primary-btn">▶ ENTER iMATRIK VALLEY</button>
-      </div>
-    </section>
-
-    <!-- SCREEN 2: TOP-DOWN STARDEW-STYLE ACTION RPG WORLD -->
-    <section id="screen-game" class="screen">
-      <div class="game-layout">
-        <div class="canvas-panel">
-          <div class="zone-bar">
-            <span id="zone-indicator">🏡 Kampung iMatrik (Safe Village)</span>
-            <span id="quest-tracker">📜 Active Mission: Talk to any NPC!</span>
-          </div>
-          <canvas id="world-canvas" width="768" height="480"></canvas>
-          <div class="controls-bar">
-            <span id="lbl-controls">🎮 Move: WASD / Arrows | Talk / Interact: E | Slash Sword: Space</span>
-            <div class="mobile-pad">
-              <button type="button" data-key="ArrowLeft" class="pad-btn">◀</button>
-              <button type="button" data-key="ArrowUp" class="pad-btn">▲</button>
-              <button type="button" data-key="ArrowDown" class="pad-btn">▼</button>
-              <button type="button" data-key="ArrowRight" class="pad-btn">▶</button>
-              <button type="button" id="pad-interact" class="pad-btn action">💬 E</button>
-              <button type="button" id="pad-attack" class="pad-btn attack">⚔️ ATK</button>
-            </div>
-          </div>
-        </div>
-
-        <aside class="side-panel">
-          <div class="panel-card">
-            <h3 id="lbl-npc-list">🧑‍🌾 Village NPCs (Missions)</h3>
-            <div id="npc-directory" class="directory-list"></div>
-          </div>
-          <div class="panel-card">
-            <h3 id="lbl-monster-guide">👾 Monster Loot</h3>
-            <p class="small-note" id="lbl-monster-desc">
-              Walk south into the Dark Woods to battle Slimes & Goblins! Defeating monsters drops +10 Coins & restores HP.
-            </p>
-            <button type="button" id="btn-respawn-monsters" class="secondary-btn full-w">🔄 Respawn Monsters</button>
-          </div>
-        </aside>
-      </div>
-    </section>
-  </main>
-
-  <!-- MODAL 1: NPC DIALOGUE & QUESTION MISSION -->
-  <div id="modal-mission" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div class="npc-badge">
-          <span id="mission-npc-icon" class="npc-big-icon">👨‍🌾</span>
-          <div>
-            <h2 id="mission-npc-name">Pak Mat</h2>
-            <span id="mission-npc-role" class="role-tag">Math Farmer</span>
-          </div>
-        </div>
-        <button type="button" id="close-mission" class="close-btn">✖</button>
-      </div>
-
-      <p id="mission-dialogue" class="dialogue-box"></p>
-
-      <div id="mission-quiz-area">
-        <div class="quiz-meta">
-          <span id="mission-progress">Question 1 / 3</span>
-          <span class="reward-pill">Reward: +<strong id="mission-reward">50</strong> 🪙</span>
-        </div>
-        <h3 id="mission-question" class="question-text"></h3>
-        <div id="mission-options" class="options-grid"></div>
-        <div id="mission-feedback" class="feedback-box hidden"></div>
-        <button type="button" id="btn-next-question" class="primary-btn hidden">Next ➔</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 2: WARDROBE & ITEM CUSTOMIZATION SHOP -->
-  <div id="modal-wardrobe" class="modal-backdrop hidden">
-    <div class="modal-card wide-modal">
-      <div class="modal-header">
-        <h2>🎒 Hero Wardrobe & Item Shop</h2>
-        <button type="button" id="close-wardrobe" class="close-btn">✖</button>
-      </div>
-      <div class="wardrobe-layout">
-        <div class="preview-box">
-          <canvas id="preview-canvas" width="140" height="160"></canvas>
-          <p><strong id="preview-hero-name">Hero</strong></p>
-          <p class="coin-balance">Balance: 🪙 <strong id="shop-coins">50</strong></p>
-        </div>
-        <div id="shop-items-grid" class="shop-grid"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- MODAL 3: GOOGLE SHEETS & CUSTOM DATA SYNC -->
-  <div id="modal-sheets" class="modal-backdrop hidden">
-    <div class="modal-card wide-modal">
-      <div class="modal-header">
-        <h2>📊 Google Sheets Live Content Manager</h2>
-        <button type="button" id="close-sheets" class="close-btn">✖</button>
-      </div>
-      <p class="small-note">
-        Manage Questions, NPCs, and Shop Items directly from Google Sheets (Publish to Web → CSV), or edit <code>config.js</code>!
-      </p>
-
-      <div class="sheet-form">
-        <label>1. Questions CSV URL (Columns: <code>topic_id, question, option_a, option_b, option_c, option_d, answer, explanation</code>)</label>
-        <input type="url" id="input-sheet-questions" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=0&single=true&output=csv" />
-
-        <label>2. Custom NPCs CSV URL (Optional — Columns: <code>npc_id, name, role, topic_id, icon, x, y, shirt_color, hat_color, reward_coins, dialogue</code>)</label>
-        <input type="url" id="input-sheet-npcs" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=123&single=true&output=csv" />
-
-        <label>3. Custom Items CSV URL (Optional — Columns: <code>item_id, name, slot, price, color, icon, stat_bonus</code>)</label>
-        <input type="url" id="input-sheet-items" placeholder="https://docs.google.com/spreadsheets/d/.../pub?gid=456&single=true&output=csv" />
-
-        <div id="sheet-status" class="status-banner">Ready — using built-in Village NPCs, Questions & Items.</div>
-        <button type="button" id="btn-sync-sheets" class="primary-btn">🔄 Save & Sync All Sheets</button>
-      </div>
-    </div>
-  </div>
-
-
-  <!-- MODAL 4: TILED MAP EDITOR (.JSON + TILESET .PNG) LOADER -->
-  <div id="modal-map" class="modal-backdrop hidden">
-    <div class="modal-card wide-modal">
-      <div class="modal-header">
-        <h2>🗺️ Custom Tiled Map Loader (.JSON + Tileset .PNG)</h2>
-        <button type="button" id="close-map" class="close-btn">✖</button>
-      </div>
-      <p class="small-note">
-        Build an expanded map in <strong>Tiled Map Editor</strong> (e.g., 40×30 or 60×40 tiles), export as <code>.json</code>, and load it here or set <code>CUSTOM_TILED_MAP</code> in <code>config.js</code> for GitHub Pages!
-      </p>
-      <div class="sheet-form">
-        <label>1. Select Tiled Map JSON File (<code>my-map.json</code>)</label>
-        <input type="file" id="input-tiled-json" accept=".json,application/json" />
-
-        <label>2. Select Tileset Image PNG (<code>tileset.png</code> — matches the tileset used in Tiled)</label>
-        <input type="file" id="input-tiled-png" accept="image/png,image/jpeg,image/webp" />
-
-        <div id="map-status" class="status-banner">Currently using the built-in 40×26 Expanded Sample Tiled Map!</div>
-        <button type="button" id="btn-apply-tiled-map" class="primary-btn">🗺️ Apply Custom Tiled Map</button>
-      </div>
-    </div>
-  </div>
-
-  <script src="config.js"></script>
-  <script src="audio.js"></script>
-  <script src="sheets.js"></script>
-  <script src="main.js"></script>
-</body>
-</html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Scholar's Acre</title>
+<meta name="claude:search" content="Scholar's Acre is a top-down farming and school-building game in the spirit of Stardew Valley. Grow knowledge crops, answer quiz questions in math, science, language, history, art and music, and upgrade your school into a university across a large island map. Plays in the browser with keyboard or touch controls.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;700;800&family=Pixelify+Sans:wght@500;700&display=swap">
+<style>
+:root{
+  --ink:#10262a; --panel:#183a40; --panel-2:#22505a; --line:#3a6a70;
+  --chalk:#f4efe0; --muted:#a5c4bd; --gold:#f4c24f; --leaf:#84cc7e; --bad:#e8715f; --sky:#7cc3e6;
+  --fd:'Pixelify Sans',ui-monospace,Menlo,monospace; --fb:'Nunito',system-ui,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  width:100%;height:100%;height:100dvh;margin:0;padding:0;overflow:hidden;
+  overscroll-behavior:none;background:var(--ink);color:var(--chalk);
+  font-family:var(--fb);font-size:15px;line-height:1.4;
+  padding-left:max(12px,env(safe-area-inset-left,0px));
+  padding-right:max(12px,env(safe-area-inset-right,0px));
+  user-select:none;-webkit-user-select:none;touch-action:none;
+}
+#c{position:fixed;inset:0;width:100vw;height:100dvh;display:block;background:#3f8fc4;touch-action:none}
+.panel{background:rgba(16,38,42,.9);border:2px solid var(--line);border-radius:4px;box-shadow:0 3px 0 #0a1a1d;padding:8px 10px}
+#stats{position:fixed;top:max(12px,env(safe-area-inset-top,12px));left:max(12px,env(safe-area-inset-left,12px));width:min(210px,52vw);display:grid;gap:5px;font-size:13px;z-index:2}
+#stats .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+#stats b{font-family:var(--fd);font-size:16px;font-weight:700}
+.lab{color:var(--muted);font-weight:700}
+.bar{height:8px;background:#0b1b1e;border:1px solid var(--line);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;width:50%;background:var(--leaf)}
+#goal{color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:5px}
+#topRight{position:fixed;top:max(12px,env(safe-area-inset-top,12px));right:max(12px,env(safe-area-inset-right,12px));display:grid;gap:6px;justify-items:end;z-index:2}
+#mini{padding:4px;cursor:pointer}
+#mm{display:block;width:min(132px,26vw);height:min(132px,26vw);image-rendering:pixelated}
+#fsBtn{font-family:var(--fd);font-size:12px;font-weight:700;color:var(--chalk);background:rgba(16,38,42,.9);border:2px solid var(--line);border-radius:4px;padding:5px 9px;cursor:pointer;touch-action:manipulation}
+#fsBtn:hover{border-color:var(--gold)}
+#toast{position:fixed;left:50%;bottom:calc(86px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,460px);text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;font-weight:700;z-index:3}
+#toast.on{opacity:1}
+#hotbar{position:fixed;left:50%;bottom:max(10px,env(safe-area-inset-bottom,10px));transform:translateX(-50%);display:flex;gap:4px;padding:5px;z-index:2}
+.slot{width:clamp(36px,10.5vw,52px);height:clamp(44px,12vw,56px);background:var(--panel-2);border:2px solid var(--line);border-radius:3px;color:var(--chalk);font-family:var(--fb);cursor:pointer;display:grid;place-items:center;position:relative;padding:0;touch-action:manipulation}
+.slot.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.slot.lock{opacity:.4}
+.slot .k{position:absolute;top:1px;left:3px;font-size:10px;color:var(--muted);font-weight:800}
+.slot .n{font-size:10px;font-weight:800;line-height:1.1;text-align:center}
+.slot .sw{width:16px;height:16px;border:2px solid #0b1b1e;border-radius:50%}
+.slot .c{position:absolute;bottom:1px;right:3px;font-size:11px;font-weight:800;color:var(--gold)}
+#touch{position:fixed;left:0;right:0;bottom:calc(78px + env(safe-area-inset-bottom,0px));display:none;justify-content:space-between;align-items:flex-end;padding-inline:max(14px,env(safe-area-inset-left,14px));pointer-events:none;z-index:2}
+#touch.show{display:flex}
+#dpad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,48px);gap:3px;pointer-events:auto}
+#acts{display:grid;gap:8px;pointer-events:auto}
+.tb{background:rgba(24,58,64,.82);border:2px solid var(--line);border-radius:4px;color:var(--chalk);font-family:var(--fd);font-size:16px;touch-action:none}
+.tb.big{width:72px;height:56px}
+#modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(6,16,18,.62);padding:16px;z-index:5}
+#modal[hidden]{display:none}
+#card{width:min(94vw,470px);max-height:88dvh;overflow:auto;display:grid;gap:10px;padding:14px 16px}
+#card h2{margin:0;font-family:var(--fd);font-size:22px;font-weight:700;text-wrap:balance}
+#card p{margin:0;color:var(--muted)}
+#card .q{color:var(--chalk);font-size:17px;font-weight:700}
+.btns{display:grid;gap:6px}
+.btn{font-family:var(--fb);font-weight:800;font-size:15px;color:var(--chalk);background:var(--panel-2);border:2px solid var(--line);border-radius:4px;padding:9px 12px;text-align:left;cursor:pointer;touch-action:manipulation}
+.btn:hover:not(:disabled){border-color:
